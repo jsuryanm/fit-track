@@ -1,0 +1,6 @@
+# Label Studio for Setup/No-count review: `docker compose -f docker-compose.labelstudio.yml up`
+services:
+  label-studio:
+    image: heartexlabs/label-studio:latest
+    ports: ["8080:8080"]
+    volumes: ["./data/labelstudio:/label-studio/data"]

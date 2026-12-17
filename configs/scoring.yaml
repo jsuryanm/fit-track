@@ -1,0 +1,7 @@
+# Attempt timing and stage parameters (SPEC §5).
+attempt_s: 60
+min_phase_frames: 3
+subject_lost_s: 1.0
+window_s: 1.0
+min_conf: 0.5
+unclear_frac: 0.5

@@ -1,0 +1,9 @@
+# Learned judge (v1.1). Needs Fault Recordings labelled by two Raters; synthetic Reps until then.
+out_dir: models/judge
+data: null
+synth_reps: 600
+epochs: 40
+batch_size: 32
+lr: 0.01
+hidden: 32
+seed: 0

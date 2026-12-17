@@ -1,0 +1,8 @@
+{
+ "attempt_s": 60.0,
+ "min_phase_frames": 3,
+ "subject_lost_s": 1.0,
+ "window_s": 1.0,
+ "min_conf": 0.5,
+ "unclear_frac": 0.5
+}

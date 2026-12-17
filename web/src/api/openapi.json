@@ -1,0 +1,1021 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "IPPT Rep Scoring API",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/me": {
+   "get": {
+    "tags": [
+     "me"
+    ],
+    "summary": "Read Me",
+    "operationId": "read_me_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "me"
+    ],
+    "summary": "Update Me",
+    "operationId": "update_me_me_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "me"
+    ],
+    "summary": "Delete Me",
+    "operationId": "delete_me_me_delete",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/attempts": {
+   "post": {
+    "tags": [
+     "attempts"
+    ],
+    "summary": "Create Attempt",
+    "operationId": "create_attempt_attempts_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttemptCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttemptOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "attempts"
+    ],
+    "summary": "List Attempts",
+    "operationId": "list_attempts_attempts_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "station",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "push_up",
+          "sit_up"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Station"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Page_AttemptSummary_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/attempts/{attempt_id}": {
+   "get": {
+    "tags": [
+     "attempts"
+    ],
+    "summary": "Read Attempt",
+    "operationId": "read_attempt_attempts__attempt_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "attempt_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Attempt Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttemptDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/attempts/{attempt_id}/clip": {
+   "post": {
+    "tags": [
+     "clips"
+    ],
+    "summary": "Request Clip Upload",
+    "operationId": "request_clip_upload_attempts__attempt_id__clip_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "attempt_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Attempt Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClipRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PresignedUpload"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Health",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AttemptCreate": {
+    "properties": {
+     "station": {
+      "type": "string",
+      "enum": [
+       "push_up",
+       "sit_up"
+      ],
+      "title": "Station"
+     },
+     "reps": {
+      "items": {
+       "$ref": "#/components/schemas/RepIn"
+      },
+      "type": "array",
+      "maxItems": 500,
+      "title": "Reps"
+     },
+     "camera_angle": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "side",
+         "diagonal"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Camera Angle"
+     },
+     "model_versions": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Model Versions",
+      "default": {}
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "station",
+     "reps"
+    ],
+    "title": "AttemptCreate"
+   },
+   "AttemptDetail": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "station": {
+      "type": "string",
+      "enum": [
+       "push_up",
+       "sit_up"
+      ],
+      "title": "Station"
+     },
+     "valid_reps": {
+      "type": "integer",
+      "title": "Valid Reps"
+     },
+     "no_counts": {
+      "type": "integer",
+      "title": "No Counts"
+     },
+     "station_points": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Points"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "unclear_reps": {
+      "type": "integer",
+      "title": "Unclear Reps"
+     },
+     "camera_angle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Camera Angle"
+     },
+     "model_versions": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Model Versions"
+     },
+     "reps": {
+      "items": {
+       "$ref": "#/components/schemas/RepOut"
+      },
+      "type": "array",
+      "title": "Reps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "station",
+     "valid_reps",
+     "no_counts",
+     "station_points",
+     "source",
+     "started_at",
+     "unclear_reps",
+     "camera_angle",
+     "model_versions",
+     "reps"
+    ],
+    "title": "AttemptDetail"
+   },
+   "AttemptOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "station": {
+      "type": "string",
+      "enum": [
+       "push_up",
+       "sit_up"
+      ],
+      "title": "Station"
+     },
+     "valid_reps": {
+      "type": "integer",
+      "title": "Valid Reps"
+     },
+     "no_counts": {
+      "type": "integer",
+      "title": "No Counts"
+     },
+     "station_points": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Points"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     },
+     "unclear_reps": {
+      "type": "integer",
+      "title": "Unclear Reps"
+     },
+     "camera_angle": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Camera Angle"
+     },
+     "model_versions": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Model Versions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "station",
+     "valid_reps",
+     "no_counts",
+     "station_points",
+     "source",
+     "started_at",
+     "unclear_reps",
+     "camera_angle",
+     "model_versions"
+    ],
+    "title": "AttemptOut"
+   },
+   "AttemptSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "station": {
+      "type": "string",
+      "enum": [
+       "push_up",
+       "sit_up"
+      ],
+      "title": "Station"
+     },
+     "valid_reps": {
+      "type": "integer",
+      "title": "Valid Reps"
+     },
+     "no_counts": {
+      "type": "integer",
+      "title": "No Counts"
+     },
+     "station_points": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Points"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Started At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "station",
+     "valid_reps",
+     "no_counts",
+     "station_points",
+     "source",
+     "started_at"
+    ],
+    "title": "AttemptSummary"
+   },
+   "ClipRequest": {
+    "properties": {
+     "content_type": {
+      "type": "string",
+      "enum": [
+       "video/webm",
+       "video/mp4"
+      ],
+      "title": "Content Type",
+      "default": "video/webm"
+     }
+    },
+    "type": "object",
+    "title": "ClipRequest"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Health": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "degraded"
+      ],
+      "title": "Status"
+     },
+     "db": {
+      "type": "boolean",
+      "title": "Db"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "db",
+     "version"
+    ],
+    "title": "Health"
+   },
+   "Page_AttemptSummary_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AttemptSummary"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "title": "Page[AttemptSummary]"
+   },
+   "PresignedUpload": {
+    "properties": {
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "fields": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Fields"
+     },
+     "s3_key": {
+      "type": "string",
+      "title": "S3 Key"
+     },
+     "expires_in": {
+      "type": "integer",
+      "title": "Expires In"
+     }
+    },
+    "type": "object",
+    "required": [
+     "url",
+     "fields",
+     "s3_key",
+     "expires_in"
+    ],
+    "title": "PresignedUpload"
+   },
+   "RepIn": {
+    "properties": {
+     "rep_no": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Rep No"
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "valid",
+       "no_count",
+       "unclear"
+      ],
+      "title": "Result"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons",
+      "default": []
+     },
+     "measurements": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Measurements",
+      "default": {}
+     },
+     "judge": {
+      "type": "string",
+      "enum": [
+       "rules",
+       "learned"
+      ],
+      "title": "Judge",
+      "default": "rules"
+     },
+     "shadow_result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shadow Result"
+     },
+     "start_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Start Ms"
+     },
+     "end_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "End Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rep_no",
+     "result",
+     "start_ms",
+     "end_ms"
+    ],
+    "title": "RepIn"
+   },
+   "RepOut": {
+    "properties": {
+     "rep_no": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Rep No"
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "valid",
+       "no_count",
+       "unclear"
+      ],
+      "title": "Result"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons",
+      "default": []
+     },
+     "measurements": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "type": "object",
+      "title": "Measurements",
+      "default": {}
+     },
+     "judge": {
+      "type": "string",
+      "enum": [
+       "rules",
+       "learned"
+      ],
+      "title": "Judge",
+      "default": "rules"
+     },
+     "shadow_result": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shadow Result"
+     },
+     "start_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Start Ms"
+     },
+     "end_ms": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "End Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rep_no",
+     "result",
+     "start_ms",
+     "end_ms"
+    ],
+    "title": "RepOut"
+   },
+   "UserOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "birth_year": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Year"
+     },
+     "consent_rescore": {
+      "type": "boolean",
+      "title": "Consent Rescore"
+     },
+     "consent_training": {
+      "type": "boolean",
+      "title": "Consent Training"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "birth_year",
+     "consent_rescore",
+     "consent_training",
+     "created_at"
+    ],
+    "title": "UserOut"
+   },
+   "UserUpdate": {
+    "properties": {
+     "birth_year": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 2026.0,
+        "minimum": 1900.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Birth Year"
+     },
+     "consent_rescore": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent Rescore"
+     },
+     "consent_training": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent Training"
+     }
+    },
+    "type": "object",
+    "title": "UserUpdate"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

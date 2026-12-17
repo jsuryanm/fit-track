@@ -1,0 +1,8 @@
+# v1 eval gate (SPEC §9.2). A candidate model ships only if every row passes.
+min_pck_gain: 5.0          # PCK@0.1 points over off-the-shelf yolo26n-pose on the floor-level test set
+max_coco_drop: 2.0         # COCO val pose mAP points the candidate may lose
+max_count_mae: 1.0         # reps, RepCount push-up/sit-up test clips
+min_obo: 0.85              # share of clips counted within ±1 rep
+max_id_switches: 0         # Subject Lock on walk-through clips
+min_browser_fps: 20.0      # mid-range Android, Chrome
+max_rescore_ratio: 1.0     # seconds to re-score a 60 s clip, divided by 60

@@ -1,0 +1,17 @@
+# Scoring Rulebook (SPEC §6). Camera proxies for ELISS sensors; thresholds are starting points,
+# to be tuned with Rater-labelled data (v1.1). A Rep fails a rule when `feature` measured `at`
+# the moment satisfies `op value`. One code may have several rules (P2): failing any gives the code.
+# Source caveat: MINDEF does not publish ELISS criteria; these follow public coaching guides.
+
+push_up:
+  - {code: P1, reason: No lockout, feature: elbow_angle, at: top, op: lt, value: 160}
+  - {code: P2, reason: Not low enough, feature: elbow_angle, at: bottom, op: gt, value: 90}
+  - {code: P2, reason: Not low enough, feature: shoulder_above_elbow, at: bottom, op: gt, value: 0.05}
+  - {code: P3, reason: Body not straight, feature: body_line_angle, at: any, op: lt, value: 165}
+  - {code: P4, reason: Knees down, feature: hip_knee_angle, at: any, op: lt, value: 155}
+
+sit_up:
+  - {code: S1, reason: Not high enough, feature: elbow_knee_dist, at: bottom, op: gt, value: 0.15}
+  - {code: S2, reason: Arms not crossed, feature: wrist_chest_dist, at: any, op: gt, value: 0.25}
+  - {code: S3, reason: Not back down, feature: torso_floor_angle, at: top, op: gt, value: 30}
+  - {code: S4, reason: Knee angle wrong, feature: hip_knee_angle, at: any, op: outside, value: [70, 110]}

@@ -1,0 +1,35 @@
+# Reproducible pipeline: `dvc repro`. Raw data lives under data/raw (see data/LICENSES.md), never in git.
+stages:
+  prepare_penn:
+    cmd: uv run python -m ippt.cli prepare-penn --root data/raw/Penn_Action --out data/yolo/penn_action
+    deps: [data/raw/Penn_Action, src/ippt/data/penn_action.py]
+    outs: [data/yolo/penn_action]
+  train_pose:
+    cmd: uv run --extra train python -m ippt.cli train-pose --config configs/pose/yolo26n.yaml
+    deps: [data/yolo/penn_action, configs/pose/yolo26n.yaml]
+    outs: [runs/pose/yolo26n]
+  train_segmenter:
+    cmd: >-
+      uv run --extra train python -m ippt.cli train-tcn --config configs/segmenter/tcn.yaml &&
+      uv run --extra train python -m ippt.cli export tcn --checkpoint models/segmenter/push_up/tcn.pt
+    deps: [configs/segmenter/tcn.yaml, data/processed/repcount_push_up.npz]
+    outs: [models/segmenter/push_up]
+  train_judge:
+    cmd: >-
+      uv run --extra train python -m ippt.cli train-judge --config configs/judge/gru.yaml &&
+      uv run --extra train python -m ippt.cli export judge --checkpoint models/judge/judge.pt
+    deps: [configs/judge/gru.yaml]
+    outs: [models/judge]
+  evaluate:
+    cmd: >-
+      uv run --extra train python -m ippt.eval.run --model runs/pose/yolo26n/weights/best.pt
+      --repcount data/raw/RepCount/annotation.csv --videos data/raw/RepCount/videos
+      --yolo-data data/yolo/penn_action --out metrics/candidate.json
+    deps: [runs/pose/yolo26n, src/ippt/eval, configs/gate.yaml]
+    metrics: [metrics/candidate.json]
+  export:
+    cmd: >-
+      uv run --extra train yolo export model=runs/pose/yolo26n/weights/best.pt format=onnx imgsz=640 simplify=True &&
+      cp runs/pose/yolo26n/weights/best.onnx models/pose.onnx
+    deps: [runs/pose/yolo26n]
+    outs: [models/pose.onnx]

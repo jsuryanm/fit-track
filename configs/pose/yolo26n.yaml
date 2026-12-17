@@ -1,0 +1,9 @@
+# Fine-tune YOLO26n-pose on Penn Action push-ups/sit-ups (+ COCO-Pose replay to limit forgetting).
+base: yolo26n-pose.pt
+data: data/yolo/penn_action/data.yaml
+epochs: 100
+imgsz: 640
+batch: 16
+freeze: 10
+project: runs/pose
+name: yolo26n

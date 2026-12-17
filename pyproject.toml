@@ -1,0 +1,74 @@
+[project]
+name = "ippt"
+version = "0.1.0"
+description = "Scores IPPT push-up and sit-up Attempts the way the ELISS station does."
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "pyyaml>=6.0",
+    "loguru>=0.7",
+]
+
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.115",
+    "mangum>=0.19",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+    "pyjwt[crypto]>=2.9",
+    "boto3>=1.35",
+    "httpx>=0.27",
+]
+serve = [
+    "onnxruntime>=1.19",
+    "opencv-python-headless>=4.10",
+]
+train = [
+    "torch>=2.4",
+    "ultralytics>=8.4",
+    "onnx>=1.16",
+    "onnxruntime>=1.19",
+    "opencv-python-headless>=4.10",
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "mlflow>=2.16",
+    "dvc[s3]>=3.55",
+    "evidently>=0.4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.6", "mypy>=1.11", "types-pyyaml", "scipy>=1.13"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ippt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+src = ["src", "services", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["UP047"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Security"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["ippt"]
+mypy_path = "src"
+ignore_missing_imports = true

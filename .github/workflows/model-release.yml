@@ -1,0 +1,22 @@
+name: model-release
+# Manual: copy a gated ONNX pose model to the models bucket so the browser downloads it.
+on:
+  workflow_dispatch:
+    inputs:
+      version: {description: "Model version, e.g. yolo26n-pose-2026-12", required: true}
+permissions: {id-token: write, contents: read}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --extra train
+      - run: uv run dvc pull models/pose.onnx metrics/candidate.json
+      - name: Gate must pass
+        run: uv run python -m ippt.eval.gate metrics/candidate.json
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+      - run: aws s3 cp models/pose.onnx s3://${{ secrets.MODELS_BUCKET }}/web/pose.onnx --metadata version=${{ inputs.version }}
