@@ -1,0 +1,20 @@
+# Local Postgres for the database lessons: docker compose -f courses/docker-compose.yml up -d
+services:
+  postgres:
+    image: postgres:17
+    container_name: courses-postgres
+    environment:
+      POSTGRES_USER: courses
+      POSTGRES_PASSWORD: courses
+      POSTGRES_DB: courses
+    ports:
+      - "5433:5432"  # 5433 so it doesn't clash with a Postgres you may already run
+    volumes:
+      - courses-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courses"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  courses-pgdata:

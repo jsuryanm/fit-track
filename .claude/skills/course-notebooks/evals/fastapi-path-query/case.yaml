@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fastapi-path-query
+expected_outcome: |
+  courses/fastapi/02_path_and_query_parameters.py: docstring with title, Mixed Level Class line, objectives and TOC; ===-banner sections with 🔰/🎓 comments; TestClient demos from main(); exits 0; ruff-clean; series README.

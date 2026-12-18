@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: numpy-broadcasting
+expected_outcome: |
+  courses/numpy/03_Broadcasting_and_Vectorization.ipynb in house style, output-free, executes on CPU, ruff-clean, with a series README whose titles the Next link matches.

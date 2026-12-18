@@ -1,0 +1,7 @@
+# Generated while running the courses
+**/outputs/
+**/mlruns/
+**/runs/
+**/*.pt
+**/*.onnx
+.ipynb_checkpoints/
