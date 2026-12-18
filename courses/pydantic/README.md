@@ -1,6 +1,6 @@
 # 📚 Pydantic Notebooks - Complete Pydantic Course
 
-A comprehensive, hands-on course for learning **Pydantic** with **Pydantic 2.7+** and **pydantic-settings**.
+A comprehensive, hands-on course for learning **Pydantic** with **Pydantic 2.11+** and **pydantic-settings**.
 
 Perfect for **mixed-level classes** with beginners and intermediate students!
 
