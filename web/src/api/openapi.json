@@ -4,6 +4,11 @@
   "title": "IPPT Rep Scoring API",
   "version": "0.1.0"
  },
+ "servers": [
+  {
+   "url": "/api"
+  }
+ ],
  "paths": {
   "/me": {
    "get": {
