@@ -15,12 +15,15 @@ phone camera ──► YOLO26-pose (ONNX Runtime Web) ──► SubjectLock ─�
                           opt-in Attempt Clip ──► S3 ──► re-score Lambda ─┴─► Neon Postgres ──► History, drift alarms
 ```
 
-- **Scorer** (`src/ippt/scoring.py`, ported to `web/src/core/scorer.ts`) is the one deep module: pose frames in,
+- **Scorer** (`src/ippt/scoring/scorer.py`, ported to `web/src/core/scorer.ts`) is the one deep module: pose frames in,
   Rep verdicts out. Python and TypeScript are held identical by 8 shared parity fixtures (`make fixtures`).
 - **Rules judge** decides in production; a learned judge runs in shadow (ADR 0003). Terms are defined in `GLOSSARY.md`.
 - Full design: `SPEC.md`; decisions: `docs/adr/`.
 
 ## Run it
+
+Full guides: [`docs/running-the-project.md`](docs/running-the-project.md) (setup, datasets, models, AWS, commands) and
+[`docs/code-guide.md`](docs/code-guide.md) (how the code works).
 
 ```bash
 uv sync --extra serve --extra api        # Python 3.12+, uv
