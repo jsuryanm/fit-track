@@ -879,7 +879,7 @@ flowchart TB
 | **FastAPI** | The REST API (§11) | `services/api/` | Async, fast, automatic OpenAPI docs, dependency injection for auth and DB sessions |
 | **Pydantic v2** | Request/response models, validation | `src/ippt/schemas/` | Built into FastAPI; one set of models shared by the API and the re-score Lambda |
 | **Pydantic** (configs) | Loading and validating `rulebook.yaml`, `setup_check.yaml` and training configs | `src/ippt/` | A wrong threshold or typo fails loudly at start-up, not silently mid-Attempt |
-| **pydantic-settings** | Environment variables and secrets (DB URL, Cognito IDs) | `src/ippt/settings.py` | Typed settings, same code locally and on Lambda |
+| **pydantic-settings** | Environment variables and secrets (DB URL, Cognito IDs) | `src/ippt/common/settings.py` | Typed settings, same code locally and on Lambda |
 | **SQLAlchemy 2.x** | ORM models and queries for Postgres | `src/ippt/db/` | Industry-standard Python ORM; portable across any Postgres host |
 | **Alembic** | Database migrations | `migrations/` | Versioned, reviewable schema changes; run in CI before deploy |
 | **psycopg 3** | Postgres driver under SQLAlchemy | — | Modern, maintained driver |

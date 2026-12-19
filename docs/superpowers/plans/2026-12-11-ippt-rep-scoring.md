@@ -4,7 +4,7 @@
 
 **Goal:** Build the whole IPPT Rep Scoring system in `SPEC.md`: Python scoring core, data/training/eval pipeline, FastAPI backend, re-score Lambda, React web app with in-browser ONNX inference, AWS SAM infra and CI/CD.
 
-**Architecture:** One deep Python module, `ippt.scoring.Scorer`, takes per-frame detections (boxes + 17 COCO keypoints) and returns Rep verdicts; it hides stages ①–⑥ behind `process(frame)` / `finish()`. Pose estimation sits outside it behind a `PoseEstimator` seam (Ultralytics adapter for training/eval, ONNX Runtime adapter for serving). The browser has a TypeScript port of the same Scorer, held to the Python one by shared fixture files generated from a deterministic synthetic-motion module.
+**Architecture:** One deep Python module, `ippt.scoring.scorer.Scorer`, takes per-frame detections (boxes + 17 COCO keypoints) and returns Rep verdicts; it hides stages ①–⑥ behind `process(frame)` / `finish()`. Pose estimation sits outside it behind a `PoseEstimator` seam (Ultralytics adapter for training/eval, ONNX Runtime adapter for serving). The browser has a TypeScript port of the same Scorer, held to the Python one by shared fixture files generated from a deterministic synthetic-motion module.
 
 **Tech Stack:** Python 3.12+, uv, NumPy, Pydantic v2, PyTorch, Ultralytics YOLO26-pose, ONNX Runtime, OpenCV, FastAPI, Mangum, SQLAlchemy 2.x, Alembic, psycopg 3; React + Vite + TypeScript, onnxruntime-web, aws-amplify (Auth), Vitest; AWS SAM, GitHub Actions, DVC, MLflow, Label Studio, Evidently.
 
@@ -21,7 +21,7 @@
 - Features normalised by torso length; segmenter window ≈ 1 s.
 - Server re-scoring samples 15 fps; clips auto-delete after 30 days.
 - Eval gate targets exactly as SPEC §9.2 (PCK +5, COCO drop ≤ 2, MAE ≤ 1.0, OBO ≥ 0.85, 0 ID switches, ≥ 20 fps, ≤ 60 s re-score, no regression).
-- Repo licence AGPL-3.0 (ADR 0002). Python src layout; Loguru logging; custom exception hierarchy in `ippt.exceptions`.
+- Repo licence AGPL-3.0 (ADR 0002). Python src layout; Loguru logging; custom exception hierarchy in `ippt.common.exceptions`.
 - No GPU, datasets or AWS account in the build workspace: training, data download and deploy ship as commands that are smoke-tested on synthetic data or validated statically (`sam validate`, workflow lint), never run for real here.
 
 ## Review Focus

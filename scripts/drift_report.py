@@ -6,7 +6,7 @@ Each file is {"feature": [values...]}. Exit code 1 when any feature drifted (use
 import json
 import sys
 
-from ippt.monitoring import drift_report
+from ippt.eval.monitoring import drift_report
 
 
 def main(ref_path: str, cur_path: str) -> int:

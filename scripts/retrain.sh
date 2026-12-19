@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Retrain loop: pull opt-in clips -> teacher pseudo-labels -> retrain -> gate. Needs AWS creds + a GPU.
+# Retrain loop: retrain -> gate. Needs a GPU and the datasets under data/raw (see data/LICENSES.md).
+# Opt-in clips are NOT pulled yet: clips are uploaded under `consent_rescore`, but training needs
+# `consent_training`, and no stage labels them. Add the pull back together with a consent_training
+# filter and a teacher-label stage (src/ippt/labeling/teacher.py), never as a plain bucket sync.
 set -euo pipefail
-: "${CLIPS_BUCKET:?set CLIPS_BUCKET}"
-mkdir -p data/raw/opt_in_clips
-aws s3 sync "s3://${CLIPS_BUCKET}/clips/" data/raw/opt_in_clips/ --exclude "*" --include "*.webm" --include "*.mp4"
 uv run --extra train dvc repro train_pose train_segmenter evaluate
 uv run python -m ippt.eval.gate metrics/candidate.json

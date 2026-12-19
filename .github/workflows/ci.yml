@@ -6,6 +6,13 @@ permissions: {contents: read}
 jobs:
   python:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_USER: ippt, POSTGRES_PASSWORD: ippt, POSTGRES_DB: ippt_test}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ippt -d ippt_test" --health-interval 2s --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -21,6 +28,13 @@ jobs:
         with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci
         working-directory: web
+      - uses: astral-sh/setup-uv@v5
+      - name: Regenerate the OpenAPI schema and types
+        run: uv run --extra api python scripts/export_openapi.py
+      - run: npm run gen:api
+        working-directory: web
+      - name: OpenAPI types are up to date
+        run: git diff --exit-code -- web/src/api
       - run: npm test
         working-directory: web
       - run: npm run build

@@ -1,7 +1,13 @@
-.PHONY: test lint fixtures openapi data train eval export rescore-local web-test web-build deploy retrain courses
+.PHONY: db-up db-down test lint fixtures openapi data train eval export rescore-local web-test web-build deploy retrain notebooks
 
-test:            ## Python tests
-	uv run pytest
+db-up:           ## Start the local Postgres the tests need
+	docker compose up -d --wait postgres
+
+db-down:         ## Stop it
+	docker compose down
+
+test:            ## Python tests (needs `make db-up`; CUDA hidden: the tests are CPU-only)
+	CUDA_VISIBLE_DEVICES= uv run pytest
 
 lint:            ## Lint + types
 	uv run ruff check .
@@ -39,15 +45,15 @@ web-build:
 deploy:          ## Build and deploy the AWS stack (needs AWS credentials)
 	cd infra && sam build && sam deploy
 
-COURSE_NBS = $(shell find courses -name '*.ipynb' -not -path '*/.ipynb_checkpoints/*' 2>/dev/null | sort)
+NOTEBOOKS = $(shell find notebooks -name '*.ipynb' -not -path '*/.ipynb_checkpoints/*' 2>/dev/null | sort)
 
-courses:         ## Check, execute (on copies) and deprecation-scan course notebooks; run FastAPI lessons
-	uv run python .claude/skills/course-notebooks/scripts/check_notebook.py $(COURSE_NBS)
-	for nb in $(COURSE_NBS); do CUDA_VISIBLE_DEVICES= uv run --all-extras --group courses jupyter nbconvert --to notebook --execute \
-		--ExecutePreprocessor.timeout=900 --output-dir /tmp/courses-run/$$(dirname $$nb) $$nb || exit 1; done
-	uv run python .claude/skills/course-notebooks/scripts/check_deprecations.py $(addprefix /tmp/courses-run/,$(COURSE_NBS))
-	for f in courses/fastapi/*.py; do uv run --all-extras --group courses python \
+notebooks:       ## Check, execute (on copies) and deprecation-scan course notebooks; run FastAPI lessons
+	uv run python .claude/skills/course-notebooks/scripts/check_notebook.py $(NOTEBOOKS)
+	for nb in $(NOTEBOOKS); do CUDA_VISIBLE_DEVICES= uv run --all-extras --group notebooks jupyter nbconvert --to notebook --execute \
+		--ExecutePreprocessor.timeout=900 --output-dir /tmp/notebooks-run/$$(dirname $$nb) $$nb || exit 1; done
+	uv run python .claude/skills/course-notebooks/scripts/check_deprecations.py $(addprefix /tmp/notebooks-run/,$(NOTEBOOKS))
+	for f in notebooks/fastapi/*.py; do uv run --all-extras --group notebooks python \
 		-W error::DeprecationWarning:__main__ -W error::FutureWarning:__main__ -W error::UserWarning:__main__ $$f > /dev/null || exit 1; done
 
-retrain:         ## Pull opt-in clips, teacher-label, retrain, gate
+retrain:         ## Retrain the pose and segmenter models, then run the eval gate
 	bash scripts/retrain.sh

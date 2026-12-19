@@ -9,13 +9,13 @@ from pathlib import Path
 
 import numpy as np
 
-from ippt.config import default_rulebook, default_scoring, default_setup_check
-from ippt.keypoints import Frame
-from ippt.points import load_table
-from ippt.pose import decode_yolo_pose
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.common.config import default_rulebook, default_scoring, default_setup_check
+from ippt.common.keypoints import Frame
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.inference.pose import decode_yolo_pose
+from ippt.scoring.points import load_table
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIRS = [ROOT / "tests" / "fixtures", ROOT / "web" / "src" / "core" / "__fixtures__"]
@@ -42,7 +42,7 @@ def build() -> dict[str, dict]:
     for name, (station, kw, reps, overrides, age) in CASES.items():
         frames = [f.to_dict() for f in synth_attempt(station, reps, **kw)]
         cfg = default_scoring().model_copy(update=overrides)
-        scorer = Scorer(station, ThresholdPhaseModel(station), default_rulebook(), cfg)
+        scorer = Scorer(station, ThresholdPhaseModel(station, cfg), default_rulebook(), cfg)
         for f in frames:  # score the rounded frames: that is what the TS port will read
             scorer.process(Frame.from_dict(f))
         out[name] = {

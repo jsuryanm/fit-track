@@ -2204,7 +2204,14 @@ train = [
 ]
 
 [package.dev-dependencies]
-courses = [
+dev = [
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "scipy" },
+    { name = "types-pyyaml" },
+]
+notebooks = [
     { name = "ipykernel" },
     { name = "jupyter" },
     { name = "lap" },
@@ -2213,13 +2220,6 @@ courses = [
     { name = "onnxscript" },
     { name = "pandas" },
     { name = "python-dotenv" },
-]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "scipy" },
-    { name = "types-pyyaml" },
 ]
 
 [package.metadata]
@@ -2253,7 +2253,14 @@ requires-dist = [
 provides-extras = ["api", "serve", "train"]
 
 [package.metadata.requires-dev]
-courses = [
+dev = [
+    { name = "mypy", specifier = ">=1.11" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "ruff", specifier = ">=0.6" },
+    { name = "scipy", specifier = ">=1.13" },
+    { name = "types-pyyaml" },
+]
+notebooks = [
     { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "jupyter", specifier = ">=1.1.1" },
     { name = "lap", specifier = ">=0.5.12" },
@@ -2262,13 +2269,6 @@ courses = [
     { name = "onnxscript", specifier = ">=0.7.2" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-]
-dev = [
-    { name = "mypy", specifier = ">=1.11" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "ruff", specifier = ">=0.6" },
-    { name = "scipy", specifier = ">=1.13" },
-    { name = "types-pyyaml" },
 ]
 
 [[package]]
