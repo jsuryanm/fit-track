@@ -1,7 +1,7 @@
 # Everything the course notebooks and lessons need (CPU only).
 jupyter
 matplotlib
-pandas>=2.2,<3
+pandas>=2.2,<4
 python-dotenv
 pydantic>=2.11
 pydantic-settings>=2.3
