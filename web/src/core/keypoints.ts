@@ -1,4 +1,4 @@
-/** Per-frame pose data. Mirrors src/ippt/keypoints.py. */
+/** Per-frame pose data. Mirrors src/ippt/common/keypoints.py. */
 export const KP = {
   NOSE: 0, L_EYE: 1, R_EYE: 2, L_EAR: 3, R_EAR: 4,
   L_SHOULDER: 5, R_SHOULDER: 6, L_ELBOW: 7, R_ELBOW: 8, L_WRIST: 9, R_WRIST: 10,

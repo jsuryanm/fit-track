@@ -10,8 +10,8 @@ from typing import Literal, Protocol
 
 import numpy as np
 
-from ippt.config import Rule, Rulebook, Station
-from ippt.features import FEATURE_NAMES
+from ippt.common.config import Rule, Rulebook, Station
+from ippt.scoring.features import FEATURE_NAMES
 
 Result = Literal["valid", "no_count", "unclear"]
 
@@ -54,8 +54,8 @@ def judge_rep(
     station: Station,
     feats: np.ndarray,
     rulebook: Rulebook,
-    min_conf: float = 0.5,
-    unclear_frac: float = 0.5,
+    min_conf: float,
+    unclear_frac: float,
 ) -> RepVerdict:
     """Judge one Rep from its per-frame features ([T, len(FEATURE_NAMES)]).
 

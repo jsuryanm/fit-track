@@ -4,5 +4,28 @@
  "subject_lost_s": 1.0,
  "window_s": 1.0,
  "min_conf": 0.5,
- "unclear_frac": 0.5
+ "unclear_frac": 0.5,
+ "drive": {
+  "push_up": {
+   "feature": "elbow_angle",
+   "top": 178.0,
+   "bottom": 70.0
+  },
+  "sit_up": {
+   "feature": "torso_floor_angle",
+   "top": 4.0,
+   "bottom": 82.0
+  }
+ },
+ "top_below": 0.35,
+ "bottom_above": 0.75,
+ "move_eps": 0.03,
+ "phase_window_frames": 45,
+ "settle_frac": 0.25,
+ "iou_min": 0.3,
+ "judge_threshold": 0.5,
+ "half_rep_reason": {
+  "push_up": "P2",
+  "sit_up": "S1"
+ }
 }

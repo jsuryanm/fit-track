@@ -1,7 +1,7 @@
 import numpy as np
 
-from ippt.features import FEATURE_NAMES, frame_features
-from ippt.synth import RepSpec, synth_attempt
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.scoring.features import FEATURE_NAMES, frame_features
 
 EL = FEATURE_NAMES.index("elbow_angle")
 

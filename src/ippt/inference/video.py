@@ -5,12 +5,12 @@ from pathlib import Path
 
 import cv2
 
-from ippt.config import Station
-from ippt.exceptions import DataError
-from ippt.keypoints import Frame
-from ippt.log import get_logger
-from ippt.pose import PoseEstimator
-from ippt.scoring import AttemptResult, Scorer
+from ippt.common.config import Station
+from ippt.common.exceptions import DataError
+from ippt.common.keypoints import Frame
+from ippt.common.log import get_logger
+from ippt.inference.pose import PoseEstimator
+from ippt.scoring.scorer import AttemptResult, Scorer
 
 log = get_logger(__name__)
 

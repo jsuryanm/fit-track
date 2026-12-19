@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ippt import __version__
-from ippt.schemas import Health
+from ippt.db.schemas import Health
 from services.api.deps import get_session
 
 router = APIRouter(tags=["health"])

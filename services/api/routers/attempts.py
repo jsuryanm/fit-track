@@ -7,8 +7,8 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ippt.db.models import Attempt, User
+from ippt.db.schemas import AttemptCreate, AttemptDetail, AttemptOut, AttemptSummary, Page, Station
 from ippt.db.service import save_attempt
-from ippt.schemas import AttemptCreate, AttemptDetail, AttemptOut, AttemptSummary, Page, Station
 from services.api.deps import current_user, get_session
 
 router = APIRouter(tags=["attempts"])
@@ -30,7 +30,7 @@ def _decode(cursor: str) -> tuple[datetime, uuid.UUID]:
 def create_attempt(
     data: AttemptCreate, user: User = Depends(current_user), session: Session = Depends(get_session)
 ):
-    return save_attempt(session, session.get(User, user.id), data)
+    return save_attempt(session, user, data)
 
 
 @router.get("/attempts", response_model=Page[AttemptSummary])

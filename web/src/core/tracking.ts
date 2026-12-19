@@ -1,7 +1,6 @@
 /** Stage ③: Subject Lock. By track id when detections carry one, otherwise box prediction + IoU. */
+import type { ScoringConfig } from "./config";
 import { area, type Detection, type Frame } from "./keypoints";
-
-const IOU_MIN = 0.3;
 
 function iou(a: number[], b: number[]): number {
   const x1 = Math.max(a[0], b[0]);
@@ -16,13 +15,15 @@ function iou(a: number[], b: number[]): number {
 export class SubjectLock {
   lostMsTotal = 0;
   private lostMs: number;
+  private iouMin: number;
   private box: number[] | null = null;
   private vel = [0, 0, 0, 0];
   private id: number | null = null;
   private tSeen = 0;
   private tPrev = 0;
-  constructor(lostS = 1.0) {
-    this.lostMs = lostS * 1000;
+  constructor(cfg: ScoringConfig) {
+    this.lostMs = cfg.subject_lost_s * 1000;
+    this.iouMin = cfg.iou_min;
   }
 
   lock(frame: Frame): boolean {
@@ -63,7 +64,7 @@ export class SubjectLock {
     if (this.id !== null) for (const d of frame.detections) if (d.trackId === this.id) return d;
     const pred = this.predicted(frame.tMs);
     let best: Detection | null = null;
-    let bestIou = IOU_MIN;
+    let bestIou = this.iouMin;
     for (const d of frame.detections) {
       const v = iou(pred, d.box);
       if (v >= bestIou) [best, bestIou] = [d, v];

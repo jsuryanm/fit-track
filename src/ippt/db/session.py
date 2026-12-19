@@ -5,8 +5,8 @@ from functools import lru_cache
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
-from ippt.exceptions import ConfigError
-from ippt.settings import get_settings
+from ippt.common.exceptions import ConfigError
+from ippt.common.settings import get_settings
 
 
 def postgres_url(url: str) -> str:

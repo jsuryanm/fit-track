@@ -5,9 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
+from ippt.common.exceptions import DataError
 from ippt.data.splits import split_by_group
 from ippt.data.yolo import FLIP_IDX, yolo_pose_line
-from ippt.exceptions import DataError
 
 # Penn order: head, shoulders, elbows, wrists, hips, knees, ankles (left, right in each pair).
 PENN_TO_COCO = [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]

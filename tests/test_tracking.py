@@ -1,8 +1,11 @@
 import numpy as np
 
-from ippt.keypoints import Frame
-from ippt.synth import RepSpec, synth_attempt
-from ippt.tracking import SubjectLock
+from ippt.common.config import default_scoring
+from ippt.common.keypoints import Frame
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.scoring.tracking import SubjectLock
+
+CFG = default_scoring()
 
 
 def _attempt(**kw):
@@ -13,7 +16,7 @@ def test_ignores_walker():
     clean = _attempt()
     busy = _attempt(extra_person=True)
     assert any(len(f.detections) == 2 for f in busy)
-    lock = SubjectLock()
+    lock = SubjectLock(CFG)
     assert lock.lock(busy[0])
     for c, b in zip(clean, busy, strict=True):
         got = lock.update(b)
@@ -26,7 +29,7 @@ def test_uses_track_ids():
     for f in frames:
         for d, tid in zip(f.detections, (7, 9), strict=False):
             d.track_id = tid
-    lock = SubjectLock()
+    lock = SubjectLock(CFG)
     assert lock.lock(frames[0])
     for f in frames:
         got = lock.update(f)
@@ -40,7 +43,7 @@ def test_uses_track_ids():
 
 def test_lost_then_recovered():
     frames = _attempt()
-    lock = SubjectLock(lost_s=1.0)
+    lock = SubjectLock(CFG)
     assert lock.lock(frames[0])
     seen = []
     for f in frames:
@@ -52,4 +55,4 @@ def test_lost_then_recovered():
 
 
 def test_lock_returns_false_without_people():
-    assert SubjectLock().lock(Frame(0, [])) is False
+    assert SubjectLock(CFG).lock(Frame(0, [])) is False

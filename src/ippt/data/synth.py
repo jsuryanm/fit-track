@@ -12,8 +12,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ippt.config import Station
-from ippt.keypoints import KP, Detection, Frame
+from ippt.common.config import Station
+from ippt.common.keypoints import KP, Detection, Frame
 
 # Segment lengths, in normalised image units.
 TORSO, UPPER_ARM, FOREARM, THIGH, SHIN = 0.25, 0.13, 0.13, 0.21, 0.20

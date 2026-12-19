@@ -5,3 +5,16 @@ subject_lost_s: 1.0
 window_s: 1.0
 min_conf: 0.5
 unclear_frac: 0.5
+
+# Phase model (Stage ④): depth p = 0 at the top, 1 at the bottom, measured on the driving feature.
+drive:
+  push_up: {feature: elbow_angle, top: 178.0, bottom: 70.0}
+  sit_up: {feature: torso_floor_angle, top: 4.0, bottom: 82.0}
+top_below: 0.35        # depth below this is "top"
+bottom_above: 0.75     # depth above this is "bottom"
+move_eps: 0.03         # smallest depth change that counts as movement
+phase_window_frames: 45  # recent frames the phase model looks at
+settle_frac: 0.25      # a Rep's end settles within window_s * settle_frac after the span
+iou_min: 0.3           # Subject Lock: smallest box overlap that keeps the Subject
+judge_threshold: 0.5   # learned judge: probability that makes a reason fire (shadow mode)
+half_rep_reason: {push_up: P2, sit_up: S1}  # a Rep that never reached the bottom is a No-count for this

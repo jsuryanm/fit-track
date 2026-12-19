@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from ippt.config import load_yaml
+from ippt.common.config import load_yaml
 from ippt.eval.gate import GateTargets, check_gate
 from ippt.eval.gate import main as gate_main
 from ippt.eval.metrics import bland_altman, count_mae, obo, pck, per_reason_prf

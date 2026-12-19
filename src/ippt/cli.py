@@ -4,8 +4,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from ippt.features import FEATURE_NAMES
-from ippt.log import get_logger
+from ippt.common.log import get_logger
+from ippt.scoring.features import FEATURE_NAMES
 
 log = get_logger(__name__)
 
@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     vid.add_argument("--age", type=int)
     args = p.parse_args(argv)
 
-    from ippt.config import load_yaml
+    from ippt.common.config import load_yaml
 
     if args.cmd == "prepare-penn":
         from ippt.data.penn_action import convert_penn_action
@@ -49,18 +49,18 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "score-video":
         import json
 
-        from ippt.config import default_rulebook, default_scoring
-        from ippt.pose import OnnxPose
-        from ippt.scoring import Scorer
-        from ippt.segmenter import ThresholdPhaseModel
-        from ippt.video import score_video
+        from ippt.common.config import default_rulebook, default_scoring
+        from ippt.inference.pose import OnnxPose
+        from ippt.inference.video import score_video
+        from ippt.scoring.scorer import Scorer
+        from ippt.scoring.segmenter import ThresholdPhaseModel
 
-        st = args.station
+        st, cfg = args.station, default_scoring()
         result = score_video(
             args.video,
             st,
             OnnxPose(args.pose),
-            lambda: Scorer(st, ThresholdPhaseModel(st), default_rulebook(), default_scoring()),
+            lambda: Scorer(st, ThresholdPhaseModel(st, cfg), default_rulebook(), cfg),
             age=args.age,
         )
         print(json.dumps(result.to_dict(), indent=2))
@@ -69,8 +69,8 @@ def main(argv: list[str] | None = None) -> int:
 
         import torch
 
-        from ippt.onnx_models import JUDGE_LEN, REASON_CODES
-        from ippt.segmenter import PHASES
+        from ippt.inference.onnx_models import JUDGE_LEN, REASON_CODES
+        from ippt.scoring.segmenter import PHASES
         from ippt.train.export import export_onnx
         from ippt.train.judge_model import JudgeNet
         from ippt.train.tcn import TCN

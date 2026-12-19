@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 
-from ippt.config import Station
+from ippt.common.config import Station
 
 
 @dataclass

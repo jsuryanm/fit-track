@@ -2,8 +2,8 @@
 
 import jwt
 
-from ippt.exceptions import AuthError
-from ippt.settings import Settings
+from ippt.common.exceptions import AuthError
+from ippt.common.settings import Settings
 
 
 class Verifier:

@@ -8,11 +8,11 @@ import torch.nn.functional as F
 from pydantic import BaseModel
 from torch import nn
 
-from ippt.config import Station
-from ippt.features import FEATURE_NAMES, frame_features
-from ippt.log import get_logger
-from ippt.onnx_models import JUDGE_LEN, REASON_CODES, resample
-from ippt.synth import RepSpec, synth_attempt
+from ippt.common.config import Station
+from ippt.common.log import get_logger
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.inference.onnx_models import JUDGE_LEN, REASON_CODES, resample
+from ippt.scoring.features import FEATURE_NAMES, frame_features
 from ippt.train._common import record_run, seed_everything
 
 log = get_logger(__name__)

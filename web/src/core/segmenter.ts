@@ -1,6 +1,6 @@
-/** Stage ④: phase model and Rep segmenter. Mirrors segmenter.py. */
+/** Stage ④: phase model and Rep segmenter. Mirrors scoring/segmenter.py. */
 import { F } from "./features";
-import type { Station } from "./config";
+import { settleMs, type ScoringConfig, type Station } from "./config";
 
 export type Phase = "top" | "going_down" | "bottom" | "going_up";
 export interface PhaseModel {
@@ -14,31 +14,24 @@ export interface RepSpan {
   reachedBottom: boolean;
 }
 
-const DRIVE: Record<Station, [string, number, number]> = {
-  push_up: ["elbow_angle", 178.0, 70.0],
-  sit_up: ["torso_floor_angle", 4.0, 82.0],
-};
-const TOP_BELOW = 0.35;
-const BOTTOM_ABOVE = 0.75;
-const MOVE_EPS = 0.03;
-
 export class ThresholdPhaseModel implements PhaseModel {
   private col: string;
   private topRef: number;
   private bottomRef: number;
-  constructor(station: Station) {
-    [this.col, this.topRef, this.bottomRef] = DRIVE[station];
+  constructor(station: Station, private cfg: ScoringConfig) {
+    const ref = cfg.drive[station];
+    [this.col, this.topRef, this.bottomRef] = [ref.feature, ref.top, ref.bottom];
   }
   private depth(x: number): number {
     return Math.min(1, Math.max(0, (x - this.topRef) / (this.bottomRef - this.topRef)));
   }
   predict(window: number[][]): Phase {
-    const p = window.slice(-45).map((r) => this.depth(r[F[this.col]]));
+    const p = window.slice(-this.cfg.phase_window_frames).map((r) => this.depth(r[F[this.col]]));
     const last = p[p.length - 1];
-    if (last < TOP_BELOW) return "top";
-    if (last > BOTTOM_ABOVE) return "bottom";
+    if (last < this.cfg.top_below) return "top";
+    if (last > this.cfg.bottom_above) return "bottom";
     let moved = -1;
-    for (let i = 0; i < p.length; i++) if (Math.abs(p[i] - last) > MOVE_EPS) moved = i;
+    for (let i = 0; i < p.length; i++) if (Math.abs(p[i] - last) > this.cfg.move_eps) moved = i;
     if (moved === -1) return "going_down";
     return last > p[moved] ? "going_down" : "going_up";
   }
@@ -55,7 +48,10 @@ export class RepSegmenter {
   private lastUp: Mark | null = null;
   private bottom = false;
   private lastTop: Mark = [0, 0];
-  constructor(_station: Station, private minPhaseFrames = 3) {}
+  private minPhaseFrames: number;
+  constructor(_station: Station, cfg: ScoringConfig) {
+    this.minPhaseFrames = cfg.min_phase_frames;
+  }
 
   update(tMs: number, phase: Phase): RepSpan | null {
     this.idx += 1;
@@ -99,8 +95,9 @@ export class RepSegmenter {
 }
 
 /** Frame index where the Rep really ends: closest to the start position within windowMs after the span. */
-export function settleEnd(station: Station, feats: number[][], times: number[], span: RepSpan, windowMs: number): number {
-  const [col, topRef] = DRIVE[station];
+export function settleEnd(station: Station, feats: number[][], times: number[], span: RepSpan, cfg: ScoringConfig): number {
+  const { feature: col, top: topRef } = cfg.drive[station];
+  const windowMs = settleMs(cfg);
   let hi = span.endIdx;
   while (hi < feats.length - 1 && times[hi + 1] - times[span.endIdx] <= windowMs) hi += 1;
   let best = span.endIdx;

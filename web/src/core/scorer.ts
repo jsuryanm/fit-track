@@ -1,13 +1,11 @@
 /** The Scorer: frames in, Valid Reps and Station Points out. Mirrors scoring.py (the source of truth). */
-import type { Rulebook, ScoringConfig, Station } from "./config";
+import { settleMs, type Rulebook, type ScoringConfig, type Station } from "./config";
 import { frameFeatures } from "./features";
 import { judgeRep, type LearnedJudge, type RepVerdict } from "./judge";
 import type { Frame } from "./keypoints";
 import { stationPoints } from "./points";
 import { RepSegmenter, settleEnd, type PhaseModel, type RepSpan } from "./segmenter";
 import { SubjectLock } from "./tracking";
-
-const HALF_REP_REASON: Record<Station, string> = { push_up: "P2", sit_up: "S1" };
 
 export interface RepResult {
   index: number;
@@ -50,9 +48,9 @@ export class Scorer {
     private cfg: ScoringConfig,
     private learnedJudge: LearnedJudge | null = null,
   ) {
-    this.lock = new SubjectLock(cfg.subject_lost_s);
-    this.segmenter = new RepSegmenter(station, cfg.min_phase_frames);
-    this.settleMs = (cfg.window_s * 1000) / 4;
+    this.lock = new SubjectLock(cfg);
+    this.segmenter = new RepSegmenter(station, cfg);
+    this.settleMs = settleMs(cfg);
   }
 
   get count(): number {
@@ -112,11 +110,11 @@ export class Scorer {
   }
 
   private close(span: RepSpan): RepResult {
-    const end = settleEnd(this.station, this.feats, this.times, span, this.settleMs);
+    const end = settleEnd(this.station, this.feats, this.times, span, this.cfg);
     const feats = this.feats.slice(span.startIdx, end + 1);
     let verdict = judgeRep(this.station, feats, this.rulebook, this.cfg.min_conf, this.cfg.unclear_frac);
     if (!span.reachedBottom && verdict.result === "valid")
-      verdict = { result: "no_count", reasons: [HALF_REP_REASON[this.station]], measurements: verdict.measurements, judge: "rules" };
+      verdict = { result: "no_count", reasons: [this.cfg.half_rep_reason[this.station]], measurements: verdict.measurements, judge: "rules" };
     const shadow = this.learnedJudge ? this.learnedJudge.judge(this.station, feats) : null;
     const rep: RepResult = { index: this.reps.length, startMs: span.startMs, endMs: this.times[end], verdict, shadow };
     this.reps.push(rep);

@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from ippt.config import Rulebook, ScoringConfig, SetupCheckConfig, load_yaml
-from ippt.exceptions import ConfigError
+from ippt.common.config import Rulebook, ScoringConfig, SetupCheckConfig, load_yaml
+from ippt.common.exceptions import ConfigError
 
 CONFIGS = Path(__file__).parents[1] / "configs"
 

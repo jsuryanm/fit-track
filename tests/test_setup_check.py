@@ -3,10 +3,10 @@ import copy
 import numpy as np
 import pytest
 
-from ippt.config import default_setup_check
-from ippt.keypoints import KP
-from ippt.setup_check import MESSAGES, SetupChecker
-from ippt.synth import synth_attempt
+from ippt.common.config import default_setup_check
+from ippt.common.keypoints import KP
+from ippt.data.synth import synth_attempt
+from ippt.scoring.setup_check import MESSAGES, SetupChecker
 
 
 def _run(frames, station="push_up"):

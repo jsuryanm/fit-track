@@ -6,12 +6,12 @@ import numpy as np
 import onnxruntime as ort
 import torch
 
-from ippt.config import default_rulebook
-from ippt.features import FEATURE_NAMES
-from ippt.judge import judge_rep
-from ippt.onnx_models import REASON_CODES, OnnxLearnedJudge, OnnxPhaseModel, resample
-from ippt.segmenter import PHASES, ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.common.config import default_rulebook, default_scoring
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.inference.onnx_models import REASON_CODES, OnnxLearnedJudge, OnnxPhaseModel, resample
+from ippt.scoring.features import FEATURE_NAMES
+from ippt.scoring.judge import judge_rep
+from ippt.scoring.segmenter import PHASES, ThresholdPhaseModel
 from ippt.train.export import export_onnx
 from ippt.train.judge_model import JudgeConfig, JudgeNet, train_judge
 from ippt.train.pose import PoseTrainConfig, train_pose
@@ -44,7 +44,7 @@ def test_train_tcn_loss_drops_and_onnx_matches_torch(tmp_path):
     model.load_state_dict(torch.load(ckpt))
     model.eval()
     frames = synth_attempt("push_up", [RepSpec(None)] * 2)
-    from ippt.features import frame_features
+    from ippt.scoring.features import frame_features
 
     window = np.array([frame_features(f.detections[0].keypoints) for f in frames], np.float32)
     onnx_path = tmp_path / "tcn.onnx"
@@ -71,14 +71,14 @@ def test_train_judge_loss_drops_and_onnx_matches_torch(tmp_path):
     model.load_state_dict(torch.load(ckpt))
     model.eval()
     frames = synth_attempt("push_up", [RepSpec("P1")], lead_s=0, tail_s=0)
-    from ippt.features import frame_features
+    from ippt.scoring.features import frame_features
 
     feats = np.array([frame_features(f.detections[0].keypoints) for f in frames], np.float32)
     sample = torch.from_numpy(resample(feats, 64)[None])
     onnx_path = tmp_path / "judge.onnx"
     export_onnx(model, sample, onnx_path)
 
-    judge = OnnxLearnedJudge(onnx_path)
+    judge = OnnxLearnedJudge(onnx_path, default_scoring().judge_threshold)
     with torch.no_grad():
         want = model(sample).numpy()[0]
     np.testing.assert_allclose(judge.logits(feats), want, atol=1e-4)
@@ -117,9 +117,14 @@ def test_train_pose_passes_config_to_ultralytics(tmp_path, monkeypatch):
 def test_baseline_phase_model_labels_are_learnable_targets():
     # Guard for the synthetic training labels: the baseline must emit all four phases on a clean Attempt.
     frames = synth_attempt("push_up", [RepSpec(None)] * 2)
-    from ippt.features import frame_features
+    from ippt.scoring.features import frame_features
 
     feats = np.array([frame_features(f.detections[0].keypoints) for f in frames])
-    m = ThresholdPhaseModel("push_up")
+    m = ThresholdPhaseModel("push_up", default_scoring())
     assert {m.predict(feats[: i + 1]) for i in range(len(feats))} == set(PHASES)
-    assert judge_rep("push_up", feats[15:64], default_rulebook()).result in ("valid", "no_count", "unclear")
+    cfg = default_scoring()
+    assert judge_rep("push_up", feats[15:64], default_rulebook(), cfg.min_conf, cfg.unclear_frac).result in (
+        "valid",
+        "no_count",
+        "unclear",
+    )

@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from ippt.log import get_logger
+from ippt.common.log import get_logger
 
 log = get_logger(__name__)
 

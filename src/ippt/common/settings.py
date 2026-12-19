@@ -32,5 +32,5 @@ def get_settings() -> Settings:
     if settings.database_url_param:
         import boto3
 
-        settings = resolve_database_url(settings, boto3.client("ssm", region_name=settings.cognito_region))
+        settings = resolve_database_url(settings, boto3.client("ssm"))
     return settings

@@ -30,7 +30,7 @@ it("sends JSON bodies and throws on errors with the server's detail", async () =
 
 it("maps an AttemptResult to the API's AttemptCreate", () => {
   const fx = JSON.parse(readFileSync(join(__dirname, "../core/__fixtures__/pushup_mixed.json"), "utf8"));
-  const scorer = new Scorer("push_up", new ThresholdPhaseModel("push_up"), defaultRulebook(), defaultScoring());
+  const scorer = new Scorer("push_up", new ThresholdPhaseModel("push_up", defaultScoring()), defaultRulebook(), defaultScoring());
   for (const f of fx.frames) scorer.process(frameFromJson(f));
   const body = attemptToCreate(scorer.finish(22), { cameraAngle: "side", modelVersions: { pose: "v1" } });
   expect(body.station).toBe("push_up");

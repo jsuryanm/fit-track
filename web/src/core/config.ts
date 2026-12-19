@@ -15,6 +15,12 @@ export interface Rule {
 }
 export type Rulebook = Record<Station, Rule[]>;
 
+export interface DriveRef {
+  feature: string;
+  top: number;
+  bottom: number;
+}
+
 export interface ScoringConfig {
   attempt_s: number;
   min_phase_frames: number;
@@ -22,7 +28,19 @@ export interface ScoringConfig {
   window_s: number;
   min_conf: number;
   unclear_frac: number;
+  drive: Record<Station, DriveRef>;
+  top_below: number;
+  bottom_above: number;
+  move_eps: number;
+  phase_window_frames: number;
+  settle_frac: number;
+  iou_min: number;
+  judge_threshold: number;
+  half_rep_reason: Record<Station, string>;
 }
+
+/** How long after a Rep's span its end may settle back to the start position (Python: ScoringConfig.settle_ms). */
+export const settleMs = (cfg: ScoringConfig): number => cfg.window_s * 1000 * cfg.settle_frac;
 
 export interface SetupCheckConfig {
   min_conf: number;

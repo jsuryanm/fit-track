@@ -6,8 +6,8 @@ from typing import Literal, TypeVar
 import yaml
 from pydantic import BaseModel, ValidationError, field_validator, model_validator
 
-from ippt.exceptions import ConfigError
-from ippt.features import FEATURE_NAMES
+from ippt.common.exceptions import ConfigError
+from ippt.scoring.features import FEATURE_NAMES
 
 Station = Literal["push_up", "sit_up"]
 STATIONS: tuple[Station, ...] = ("push_up", "sit_up")
@@ -62,6 +62,21 @@ class SetupCheckConfig(BaseModel):
     max_motion: float = 0.02  # box-centre movement over the hold window, as a fraction of frame
 
 
+class DriveRef(BaseModel):
+    """The feature that drives a Station's movement, and its value at the top and bottom of a normal Rep."""
+
+    feature: str
+    top: float
+    bottom: float
+
+    @field_validator("feature")
+    @classmethod
+    def _known_feature(cls, v: str) -> str:
+        if v not in FEATURE_NAMES:
+            raise ValueError(f"unknown feature {v!r}; expected one of {FEATURE_NAMES}")
+        return v
+
+
 class ScoringConfig(BaseModel):
     attempt_s: float = 60.0
     min_phase_frames: int = 3
@@ -69,6 +84,27 @@ class ScoringConfig(BaseModel):
     window_s: float = 1.0
     min_conf: float = 0.5
     unclear_frac: float = 0.5  # Rep is "unclear" when more than this share of frames is low-confidence
+    # No defaults below: configs/scoring.yaml is the only place these numbers live.
+    drive: dict[Station, DriveRef]
+    top_below: float
+    bottom_above: float
+    move_eps: float
+    phase_window_frames: int
+    settle_frac: float
+    iou_min: float
+    judge_threshold: float
+    half_rep_reason: dict[Station, str]
+
+    @model_validator(mode="after")
+    def _every_station(self) -> "ScoringConfig":
+        for name in ("drive", "half_rep_reason"):
+            if set(getattr(self, name)) != set(STATIONS):
+                raise ValueError(f"{name} needs an entry for each Station: {STATIONS}")
+        return self
+
+    @property
+    def settle_ms(self) -> float:
+        return self.window_s * 1000 * self.settle_frac
 
 
 M = TypeVar("M", bound=BaseModel)
@@ -88,7 +124,7 @@ def load_yaml(path: str | Path, model_cls: type[M]) -> M:
         raise ConfigError(f"{path}: {e}") from e
 
 
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
+CONFIG_DIR = Path(__file__).resolve().parents[3] / "configs"
 
 
 def default_rulebook() -> Rulebook:

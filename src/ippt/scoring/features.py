@@ -9,7 +9,7 @@ from typing import Literal
 
 import numpy as np
 
-from ippt.keypoints import KP
+from ippt.common.keypoints import KP
 
 FEATURE_NAMES: tuple[str, ...] = (
     "elbow_angle",  # shoulder-elbow-wrist, 180 = arm locked straight

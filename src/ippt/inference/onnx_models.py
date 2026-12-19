@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-from ippt.config import Station
-from ippt.exceptions import ModelError
-from ippt.judge import RepVerdict
-from ippt.segmenter import PHASES
+from ippt.common.config import Station
+from ippt.common.exceptions import ModelError
+from ippt.scoring.judge import RepVerdict
+from ippt.scoring.segmenter import PHASES
 
 # Output order of JudgeNet: four push-up reasons, then four sit-up reasons.
 REASON_CODES = ("P1", "P2", "P3", "P4", "S1", "S2", "S3", "S4")
@@ -44,7 +44,7 @@ class OnnxPhaseModel:
 class OnnxLearnedJudge:
     """LearnedJudge backed by the exported JudgeNet (shadow mode in production, ADR 0003)."""
 
-    def __init__(self, path: str | Path, threshold: float = 0.5):
+    def __init__(self, path: str | Path, threshold: float):
         self.session = _session(path)
         self.input = self.session.get_inputs()[0].name
         self.threshold = threshold

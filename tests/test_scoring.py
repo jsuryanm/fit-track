@@ -1,17 +1,21 @@
 import pytest
 
-from ippt.config import default_rulebook, default_scoring
-from ippt.judge import RepVerdict
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.common.config import default_rulebook, default_scoring
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.scoring.judge import RepVerdict
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
 
 MIXED = [RepSpec(None)] * 4 + [RepSpec("P1")] + [RepSpec(None)] * 4 + [RepSpec("P3")]
 
 
 def make_scorer(station="push_up", cfg=None, learned=None):
     return Scorer(
-        station, ThresholdPhaseModel(station), default_rulebook(), cfg or default_scoring(), learned
+        station,
+        ThresholdPhaseModel(station, cfg or default_scoring()),
+        default_rulebook(),
+        cfg or default_scoring(),
+        learned,
     )
 
 

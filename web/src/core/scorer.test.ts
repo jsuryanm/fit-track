@@ -39,7 +39,7 @@ describe("TypeScript Scorer reproduces the Python Scorer", () => {
     it(name, () => {
       const fx = JSON.parse(readFileSync(join(dir, name), "utf8"));
       const cfg = { ...scoringJson, ...fx.scoring_overrides };
-      const scorer = new Scorer(fx.station, new ThresholdPhaseModel(fx.station), defaultRulebook(), cfg);
+      const scorer = new Scorer(fx.station, new ThresholdPhaseModel(fx.station, cfg), defaultRulebook(), cfg);
       for (const f of fx.frames) scorer.process(frameFromJson(f));
       const result: AttemptResult = scorer.finish(fx.age);
       expectClose(toSnake(result), fx.expected);

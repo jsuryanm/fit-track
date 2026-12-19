@@ -6,25 +6,22 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
-from ippt.config import default_rulebook, default_scoring
+from ippt.common.config import default_rulebook, default_scoring
+from ippt.data.synth import RepSpec, synth_attempt
 from ippt.db.models import Attempt, Base, Clip, Rep, User
+from ippt.db.schemas import AttemptCreate, RepIn
 from ippt.db.service import save_attempt
-from ippt.db.session import make_engine
-from ippt.points import station_points
-from ippt.schemas import AttemptCreate, RepIn
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.scoring.points import station_points
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
 
 
 @pytest.fixture
-def session():
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    with Session(engine) as s:
+def session(pg_engine):
+    with Session(pg_engine) as s:
         yield s
 
 
@@ -63,7 +60,9 @@ def test_station_points_computed_from_birth_year(session):
 
 
 def test_save_attempt_from_scorer_result_keeps_shadow_and_source(session):
-    scorer = Scorer("push_up", ThresholdPhaseModel("push_up"), default_rulebook(), default_scoring())
+    scorer = Scorer(
+        "push_up", ThresholdPhaseModel("push_up", default_scoring()), default_rulebook(), default_scoring()
+    )
     for f in synth_attempt("push_up", [RepSpec(None)] * 3):
         scorer.process(f)
     result = scorer.finish(22)
@@ -101,13 +100,18 @@ def test_cognito_sub_is_unique(session):
         make_user(session, sub="same")
 
 
-def test_alembic_upgrade_head_matches_models(tmp_path):
-    url = f"sqlite:///{tmp_path / 'm.db'}"
+def test_alembic_upgrade_head_matches_models(pg_url, pg_engine):
+    Base.metadata.drop_all(pg_engine)  # migrations must build the schema from nothing
     cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-    cfg.set_main_option("sqlalchemy.url", url)
-    command.upgrade(cfg, "head")
-    engine = make_engine(url)
-    assert {"users", "attempts", "reps", "clips"} <= set(inspect(engine).get_table_names())
-    with engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
-    assert diff == [], f"migration drifted from models: {diff}"
+    cfg.set_main_option("sqlalchemy.url", pg_url)
+    try:
+        command.upgrade(cfg, "head")
+        assert {"users", "attempts", "reps", "clips"} <= set(inspect(pg_engine).get_table_names())
+        with pg_engine.connect() as conn:
+            diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+        assert diff == [], f"migration drifted from models: {diff}"
+    finally:  # leave the shared schema as the other tests expect it
+        Base.metadata.drop_all(pg_engine)
+        with pg_engine.begin() as conn:
+            conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        Base.metadata.create_all(pg_engine)

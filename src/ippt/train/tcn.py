@@ -8,11 +8,11 @@ import torch.nn.functional as F
 from pydantic import BaseModel
 from torch import nn
 
-from ippt.config import Station
-from ippt.features import FEATURE_NAMES, frame_features
-from ippt.log import get_logger
-from ippt.segmenter import PHASES, ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.common.config import Station, default_scoring
+from ippt.common.log import get_logger
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.scoring.features import FEATURE_NAMES, frame_features
+from ippt.scoring.segmenter import PHASES, ThresholdPhaseModel
 from ippt.train._common import record_run, seed_everything
 
 log = get_logger(__name__)
@@ -57,7 +57,7 @@ class TCN(nn.Module):
 def synth_sequences(station: Station, n: int, seed: int) -> tuple[list[np.ndarray], list[np.ndarray]]:
     """Synthetic Attempts labelled by the threshold baseline: enough to prove the pipeline learns."""
     rng = np.random.default_rng(seed)
-    baseline = ThresholdPhaseModel(station)
+    baseline = ThresholdPhaseModel(station, default_scoring())
     seqs, labels = [], []
     for k in range(n):
         reps = [

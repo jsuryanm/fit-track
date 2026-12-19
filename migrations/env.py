@@ -1,8 +1,8 @@
 from alembic import context
 
+from ippt.common.settings import get_settings
 from ippt.db.models import Base
 from ippt.db.session import make_engine
-from ippt.settings import get_settings
 
 config = context.config
 url = config.get_main_option("sqlalchemy.url") or get_settings().database_url

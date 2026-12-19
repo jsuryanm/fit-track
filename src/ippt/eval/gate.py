@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from ippt.config import CONFIG_DIR, load_yaml
+from ippt.common.config import CONFIG_DIR, load_yaml
 
 
 class GateTargets(BaseModel):

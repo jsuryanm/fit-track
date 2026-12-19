@@ -2,6 +2,7 @@ import json
 import shutil
 import uuid
 from contextlib import contextmanager
+from datetime import UTC, datetime
 
 import cv2
 import numpy as np
@@ -10,13 +11,13 @@ from services.rescore import handler as rescore
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ippt.config import default_rulebook, default_scoring
-from ippt.db.models import Attempt, Base, Clip, User
-from ippt.db.session import make_engine
-from ippt.keypoints import Detection
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.common.config import default_rulebook, default_scoring
+from ippt.common.keypoints import Detection
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.db.models import Attempt, Clip, User
+from ippt.scoring.points import station_points
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
 
 
 class FakeS3:
@@ -50,16 +51,20 @@ class ReplayPose:
         ]
 
 
+LIVE_AT = datetime(2024, 6, 1, tzinfo=UTC)  # the user is born in 2004: 20 then, not 22 now
+
+
 @pytest.fixture
-def world(monkeypatch):
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
+def world(monkeypatch, pg_engine):
+    engine = pg_engine
     frames = synth_attempt("push_up", [RepSpec(None)] * 4)
     with Session(engine) as s:
         user = User(cognito_sub="u", birth_year=2004, consent_rescore=True)
         s.add(user)
         s.flush()
-        live = Attempt(user_id=user.id, station="push_up", valid_reps=5, no_counts=0, unclear_reps=0)
+        live = Attempt(
+            user_id=user.id, station="push_up", valid_reps=5, no_counts=0, unclear_reps=0, started_at=LIVE_AT
+        )
         s.add(live)
         s.flush()
         s.add(Clip(attempt_id=live.id, s3_key=f"clips/{user.id}/{live.id}.webm", status="uploaded"))
@@ -81,7 +86,10 @@ def world(monkeypatch):
             s3,
             lambda: ReplayPose(frames),
             lambda station: Scorer(
-                station, ThresholdPhaseModel(station), default_rulebook(), default_scoring()
+                station,
+                ThresholdPhaseModel(station, default_scoring()),
+                default_rulebook(),
+                default_scoring(),
             ),
             {"pose": "test"},
         ),
@@ -103,7 +111,9 @@ def test_handler_saves_rescored_attempt_updates_clip_and_logs_emf(world, capsys)
     with Session(engine) as s:
         rescored = s.scalars(select(Attempt).where(Attempt.source == "rescore")).one()
         assert rescored.valid_reps == 4 and rescored.user_id == user_id
-        assert rescored.model_versions == {"pose": "test"} and rescored.station_points is not None
+        assert rescored.model_versions == {"pose": "test"}
+        assert rescored.started_at == LIVE_AT  # dated like the live Attempt, not "now"
+        assert rescored.station_points == station_points("push_up", 20, 4).points
         assert s.scalars(select(Clip)).one().status == "rescored"
     emf = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
     assert len(emf) == 1

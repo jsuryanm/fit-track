@@ -7,10 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ippt.common.exceptions import AuthError
+from ippt.common.settings import get_settings
 from ippt.db.models import User
 from ippt.db.session import session_scope
-from ippt.exceptions import AuthError
-from ippt.settings import get_settings
 from services.api.auth import Verifier
 
 bearer = HTTPBearer(auto_error=False)
@@ -30,7 +30,7 @@ def get_verifier() -> Verifier:
 def get_s3():
     import boto3
 
-    return boto3.client("s3", region_name=get_settings().cognito_region)
+    return boto3.client("s3")
 
 
 def current_user(

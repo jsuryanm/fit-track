@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from ippt.config import Station
-from ippt.segmenter import _BOTTOM_ABOVE, _DRIVE, _F, _TOP_BELOW
+from ippt.common.config import ScoringConfig, Station
+from ippt.scoring.segmenter import _F
 
 
 @dataclass
@@ -35,18 +35,21 @@ def load_repcount(path: str | Path, classes: tuple[str, ...] = ("push_up", "situ
     return clips
 
 
-def phase_labels(feats: np.ndarray, reps: list[tuple[int, int]], station: Station) -> list[str]:
+def phase_labels(
+    feats: np.ndarray, reps: list[tuple[int, int]], station: Station, cfg: ScoringConfig
+) -> list[str]:
     """Per-frame phase (top / going_down / bottom / going_up) from Rep spans and the driving joint."""
-    col, top_ref, bottom_ref = _DRIVE[station]
+    ref = cfg.drive[station]
+    col, top_ref, bottom_ref = ref.feature, ref.top, ref.bottom
     depth = np.clip((feats[:, _F[col]] - top_ref) / (bottom_ref - top_ref), 0.0, 1.0)
     labels = ["top"] * len(feats)
     for start, end in reps:
         end = min(end, len(feats) - 1)
         deepest = start + int(np.argmax(depth[start : end + 1]))
         for i in range(start, end + 1):
-            if depth[i] < _TOP_BELOW:
+            if depth[i] < cfg.top_below:
                 continue
             labels[i] = (
-                "bottom" if depth[i] > _BOTTOM_ABOVE else ("going_down" if i <= deepest else "going_up")
+                "bottom" if depth[i] > cfg.bottom_above else ("going_down" if i <= deepest else "going_up")
             )
     return labels

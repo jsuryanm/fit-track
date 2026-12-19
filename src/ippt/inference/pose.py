@@ -10,8 +10,8 @@ from typing import Protocol
 
 import numpy as np
 
-from ippt.exceptions import ModelError
-from ippt.keypoints import Detection
+from ippt.common.exceptions import ModelError
+from ippt.common.keypoints import Detection
 
 
 class PoseEstimator(Protocol):

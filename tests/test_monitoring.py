@@ -2,7 +2,7 @@ import json
 
 import numpy as np
 
-from ippt.monitoring import drift_report, emf_line
+from ippt.eval.monitoring import drift_report, emf_line
 
 
 def test_emf_line_is_one_json_object_with_declared_metrics():
@@ -27,7 +27,7 @@ def test_drift_report_flags_shifted_confidence_and_not_same_distribution():
 
 
 def test_settings_reads_database_url_from_ssm_parameter():
-    from ippt.settings import Settings, resolve_database_url
+    from ippt.common.settings import Settings, resolve_database_url
 
     class FakeSsm:
         def get_parameter(self, Name, WithDecryption):
@@ -36,5 +36,5 @@ def test_settings_reads_database_url_from_ssm_parameter():
 
     s = resolve_database_url(Settings(database_url_param="/ippt/database_url"), FakeSsm())
     assert s.database_url == "postgresql+psycopg://u:p@h/db"
-    plain = Settings(database_url="sqlite:///x.db")
-    assert resolve_database_url(plain, None).database_url == "sqlite:///x.db"
+    plain = Settings(database_url="postgresql+psycopg://u:p@h/x")
+    assert resolve_database_url(plain, None).database_url == "postgresql+psycopg://u:p@h/x"

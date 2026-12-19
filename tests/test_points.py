@@ -1,6 +1,6 @@
 import pytest
 
-from ippt.points import age_group, station_points
+from ippt.scoring.points import age_group, station_points
 
 
 def test_zero_reps_zero_points():
@@ -35,7 +35,7 @@ def test_age_group_edges():
 
 
 def test_tables_carry_provenance():
-    from ippt.points import load_table
+    from ippt.scoring.points import load_table
 
     for station in ("push_up", "sit_up"):
         t = load_table(station)

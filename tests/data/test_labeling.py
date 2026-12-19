@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from ippt.keypoints import Detection
+from ippt.common.keypoints import Detection
 from ippt.labeling.label_studio import keypoints_from_export, rep_labels_from_export, tasks_with_predictions
 from ippt.labeling.teacher import teacher_label
 

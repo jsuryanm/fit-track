@@ -10,16 +10,13 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
-from ippt.config import Rulebook, ScoringConfig, Station
-from ippt.features import frame_features
-from ippt.judge import LearnedJudge, RepVerdict, judge_rep
-from ippt.keypoints import Frame
-from ippt.points import station_points
-from ippt.segmenter import PhaseModel, RepSegmenter, RepSpan, settle_end
-from ippt.tracking import SubjectLock
-
-# A Rep that never reached the bottom is a No-count for this reason (SPEC §5: depth).
-HALF_REP_REASON = {"push_up": "P2", "sit_up": "S1"}
+from ippt.common.config import Rulebook, ScoringConfig, Station
+from ippt.common.keypoints import Frame
+from ippt.scoring.features import frame_features
+from ippt.scoring.judge import LearnedJudge, RepVerdict, judge_rep
+from ippt.scoring.points import station_points
+from ippt.scoring.segmenter import PhaseModel, RepSegmenter, RepSpan, settle_end
+from ippt.scoring.tracking import SubjectLock
 
 
 @dataclass
@@ -64,15 +61,15 @@ class Scorer:
     ):
         self.station, self.phase_model, self.rulebook, self.cfg = station, phase_model, rulebook, cfg
         self.learned_judge = learned_judge
-        self._lock = SubjectLock(cfg.subject_lost_s)
-        self._segmenter = RepSegmenter(station, cfg.min_phase_frames)
+        self._lock = SubjectLock(cfg)
+        self._segmenter = RepSegmenter(station, cfg)
         self._locked = False
         self._t0: int | None = None
         self._times: list[int] = []
         self._feats: list[np.ndarray] = []
         self._reps: list[RepResult] = []
         self._pending: RepSpan | None = None  # closed Rep waiting for the Subject to settle at the top
-        self._settle_ms = cfg.window_s * 1000 / 4
+        self._settle_ms = cfg.settle_ms
 
     @property
     def count(self) -> int:
@@ -127,11 +124,11 @@ class Scorer:
         return i
 
     def _close(self, span: RepSpan) -> RepResult:
-        end = settle_end(self.station, np.array(self._feats), self._times, span, self._settle_ms)
+        end = settle_end(self.station, np.array(self._feats), self._times, span, self.cfg)
         feats = np.array(self._feats[span.start_idx : end + 1])
         verdict = judge_rep(self.station, feats, self.rulebook, self.cfg.min_conf, self.cfg.unclear_frac)
         if not span.reached_bottom and verdict.result == "valid":
-            verdict = RepVerdict("no_count", [HALF_REP_REASON[self.station]], verdict.measurements)
+            verdict = RepVerdict("no_count", [self.cfg.half_rep_reason[self.station]], verdict.measurements)
         shadow = self.learned_judge.judge(self.station, feats) if self.learned_judge else None
         rep = RepResult(len(self._reps), span.start_ms, self._times[end], verdict, shadow)
         self._reps.append(rep)

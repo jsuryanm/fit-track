@@ -5,9 +5,9 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from ippt.db.models import Attempt, Rep, User
-from ippt.points import station_points
-from ippt.schemas import AttemptCreate, RepIn
-from ippt.scoring import AttemptResult
+from ippt.db.schemas import AttemptCreate, RepIn
+from ippt.scoring.points import station_points
+from ippt.scoring.scorer import AttemptResult
 
 
 def _reps_from_result(result: AttemptResult) -> list[RepIn]:

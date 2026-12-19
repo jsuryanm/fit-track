@@ -5,8 +5,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from ippt.exceptions import ModelError
-from ippt.log import get_logger
+from ippt.common.exceptions import ModelError
+from ippt.common.log import get_logger
 
 log = get_logger(__name__)
 

@@ -1,13 +1,13 @@
 import cv2
 import numpy as np
 
-from ippt.config import default_rulebook, default_scoring
+from ippt.common.config import default_rulebook, default_scoring
+from ippt.common.keypoints import Detection
+from ippt.data.synth import RepSpec, synth_attempt
 from ippt.eval.e1 import summarise_e1
 from ippt.eval.run import evaluate_counts, evaluate_pose_pck, id_switches, load_yolo_pose_samples
-from ippt.keypoints import Detection
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
 
 
 class ReplayPose:
@@ -37,7 +37,11 @@ def write_video(path, n):
 def test_evaluate_counts_reports_mae_obo_and_time(tmp_path):
     frames = synth_attempt("push_up", [RepSpec(None)] * 4)
     write_video(tmp_path / "a.avi", len(frames))
-    factory = lambda: Scorer("push_up", ThresholdPhaseModel("push_up"), default_rulebook(), default_scoring())  # noqa: E731
+    cfg = default_scoring()
+
+    def factory():
+        return Scorer("push_up", ThresholdPhaseModel("push_up", cfg), default_rulebook(), cfg)
+
     clips = [(tmp_path / "a.avi", "push_up", 5)]  # truth says 5, system counts 4
     out = evaluate_counts(clips, lambda: ReplayPose(frames), factory, sample_fps=30)
     assert out["count_mae"] == 1.0 and out["obo"] == 1.0

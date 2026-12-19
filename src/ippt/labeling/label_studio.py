@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ippt.keypoints import Detection
+from ippt.common.keypoints import Detection
 
 KP_NAMES = [
     "nose", "left_eye", "right_eye", "left_ear", "right_ear", "left_shoulder", "right_shoulder",

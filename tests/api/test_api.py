@@ -4,24 +4,22 @@ from datetime import UTC, datetime
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import Depends
 from fastapi.testclient import TestClient
 from services.api.auth import Verifier
 from services.api.deps import current_user, get_s3, get_session, get_verifier
 from services.api.main import app
 from sqlalchemy.orm import Session
 
-from ippt.db.models import Attempt, Base, Clip, Rep, User
-from ippt.db.session import make_engine
-from ippt.exceptions import AuthError
-from ippt.points import station_points
-from ippt.settings import Settings
+from ippt.common.exceptions import AuthError
+from ippt.common.settings import Settings
+from ippt.db.models import Attempt, Clip, Rep, User
+from ippt.scoring.points import station_points
 
 
 @pytest.fixture
-def engine():
-    engine = make_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    return engine
+def engine(pg_engine):
+    return pg_engine
 
 
 @pytest.fixture
@@ -39,12 +37,11 @@ def client(engine):
 
     who = {"sub": "alice"}
 
-    def user_dep():
-        with Session(engine) as s:
-            return s.get(User, ids[who["sub"]])
+    def user_dep(session: Session = Depends(get_session)):
+        return session.get(User, ids[who["sub"]])  # like prod: the user is on the request's session
 
     app.dependency_overrides[get_session] = session_dep
-    app.dependency_overrides[current_user] = lambda: user_dep()
+    app.dependency_overrides[current_user] = user_dep
     c = TestClient(app)
     c.who, c.ids, c.engine = who, ids, engine
     yield c

@@ -10,7 +10,7 @@ import { ResultView } from "./Result";
 
 it("shows Valid Reps, No-counts by reason and Station Points for a fixture Attempt", () => {
   const fx = JSON.parse(readFileSync(join(__dirname, "../core/__fixtures__/pushup_mixed.json"), "utf8"));
-  const scorer = new Scorer("push_up", new ThresholdPhaseModel("push_up"), defaultRulebook(), defaultScoring());
+  const scorer = new Scorer("push_up", new ThresholdPhaseModel("push_up", defaultScoring()), defaultRulebook(), defaultScoring());
   for (const f of fx.frames) scorer.process(frameFromJson(f));
   const html = renderToString(
     <ResultView result={scorer.finish(22)} rulebook={defaultRulebook()} consent={{ rescore: false, training: false }}

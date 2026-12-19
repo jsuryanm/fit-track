@@ -4,7 +4,7 @@ from pathlib import Path
 
 import cv2
 
-from ippt.exceptions import DataError
+from ippt.common.exceptions import DataError
 
 
 def extract_frames(video: str | Path, out_dir: str | Path, fps: float = 5) -> list[Path]:

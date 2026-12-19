@@ -4,13 +4,13 @@ import cv2
 import numpy as np
 import pytest
 
-from ippt.config import default_rulebook, default_scoring
-from ippt.keypoints import Detection
-from ippt.pose import UltralyticsPose, decode_yolo_pose, letterbox
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.synth import RepSpec, synth_attempt
-from ippt.video import score_video
+from ippt.common.config import default_rulebook, default_scoring
+from ippt.common.keypoints import Detection
+from ippt.data.synth import RepSpec, synth_attempt
+from ippt.inference.pose import UltralyticsPose, decode_yolo_pose, letterbox
+from ippt.inference.video import score_video
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
 
 SIZE = 64  # square, so pixel coordinates keep the synth's angles
 
@@ -44,7 +44,9 @@ def blank_video(path, n_frames, fps=30):
 
 
 def factory(station="push_up"):
-    return lambda: Scorer(station, ThresholdPhaseModel(station), default_rulebook(), default_scoring())
+    return lambda: Scorer(
+        station, ThresholdPhaseModel(station, default_scoring()), default_rulebook(), default_scoring()
+    )
 
 
 @pytest.mark.parametrize(("sample_fps", "step"), [(30, 1), (15, 2)])
@@ -58,7 +60,7 @@ def test_score_video_counts_reps_from_replayed_poses(tmp_path, sample_fps, step)
 
 
 def test_score_video_missing_file_raises_data_error(tmp_path):
-    from ippt.exceptions import DataError
+    from ippt.common.exceptions import DataError
 
     with pytest.raises(DataError):
         score_video(tmp_path / "nope.mp4", "push_up", ReplayPose([], 1), factory())

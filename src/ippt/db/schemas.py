@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Station = Literal["push_up", "sit_up"]
+from ippt.common.config import Station
 
 
 class RepIn(BaseModel):

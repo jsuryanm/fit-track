@@ -38,8 +38,8 @@ export function judgeRep(
   station: Station,
   feats: number[][],
   rulebook: Rulebook,
-  minConf = 0.5,
-  unclearFrac = 0.5,
+  minConf: number,
+  unclearFrac: number,
 ): RepVerdict {
   const confident = feats.filter((r) => r[F.conf_min] >= minConf);
   if (feats.length === 0 || 1 - confident.length / feats.length > unclearFrac)

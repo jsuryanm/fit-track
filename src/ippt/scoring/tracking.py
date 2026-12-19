@@ -7,9 +7,8 @@ No appearance model, so the Subject is never re-identified after leaving the sce
 
 import numpy as np
 
-from ippt.keypoints import Detection, Frame
-
-IOU_MIN = 0.3
+from ippt.common.config import ScoringConfig
+from ippt.common.keypoints import Detection, Frame
 
 
 def _iou(a: np.ndarray, b: np.ndarray) -> float:
@@ -21,8 +20,9 @@ def _iou(a: np.ndarray, b: np.ndarray) -> float:
 
 
 class SubjectLock:
-    def __init__(self, lost_s: float = 1.0):
-        self.lost_ms = lost_s * 1000
+    def __init__(self, cfg: ScoringConfig):
+        self.lost_ms = cfg.subject_lost_s * 1000
+        self.iou_min = cfg.iou_min
         self.lost_ms_total = 0
         self._box: np.ndarray | None = None
         self._vel = np.zeros(4)  # box change per ms
@@ -70,7 +70,7 @@ class SubjectLock:
                 if d.track_id == self._id:
                     return d
         pred = self._predicted(frame.t_ms)
-        best, best_iou = None, IOU_MIN
+        best, best_iou = None, self.iou_min
         for d in frame.detections:
             if (v := _iou(pred, d.box)) >= best_iou:
                 best, best_iou = d, v

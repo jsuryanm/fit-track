@@ -7,22 +7,21 @@ the drift signal the monitoring dashboard watches (SPEC §12).
 import json
 import tempfile
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import unquote_plus
 
 import numpy as np
 
-from ippt.config import Station, default_rulebook, default_scoring
+from ippt.common.config import Station, default_rulebook, default_scoring
+from ippt.common.keypoints import Detection
+from ippt.common.log import get_logger
+from ippt.common.settings import get_settings
 from ippt.db.models import Attempt, User
 from ippt.db.service import save_attempt
 from ippt.db.session import session_scope
-from ippt.keypoints import Detection
-from ippt.log import get_logger
-from ippt.monitoring import emf_line
-from ippt.scoring import Scorer
-from ippt.settings import get_settings
-from ippt.video import score_video
+from ippt.eval.monitoring import emf_line
+from ippt.inference.video import score_video
+from ippt.scoring.scorer import Scorer
 
 log = get_logger(__name__)
 
@@ -59,13 +58,17 @@ def build_runtime():
     """(s3 client, pose factory, scorer factory(station), model_versions) from the bundled model files."""
     import boto3
 
-    from ippt.onnx_models import OnnxLearnedJudge, OnnxPhaseModel
-    from ippt.pose import OnnxPose
-    from ippt.segmenter import ThresholdPhaseModel
+    from ippt.inference.onnx_models import OnnxLearnedJudge, OnnxPhaseModel
+    from ippt.inference.pose import OnnxPose
+    from ippt.scoring.segmenter import ThresholdPhaseModel
 
     models = Path(get_settings().models_dir)
     rulebook, cfg = default_rulebook(), default_scoring()
-    judge = OnnxLearnedJudge(models / "judge.onnx") if (models / "judge.onnx").exists() else None
+    judge = (
+        OnnxLearnedJudge(models / "judge.onnx", cfg.judge_threshold)
+        if (models / "judge.onnx").exists()
+        else None
+    )
     if judge is None:
         log.warning("no {} : learned judge off", models / "judge.onnx")
 
@@ -73,7 +76,7 @@ def build_runtime():
         tcn = models / f"tcn_{station}.onnx"
         if not tcn.exists():
             log.warning("no {} : using the threshold phase model", tcn)
-        phase = OnnxPhaseModel(tcn) if tcn.exists() else ThresholdPhaseModel(station)
+        phase = OnnxPhaseModel(tcn) if tcn.exists() else ThresholdPhaseModel(station, cfg)
         return Scorer(station, phase, rulebook, cfg, judge)
 
     versions_file = models / "versions.json"
@@ -104,15 +107,16 @@ def handler(event: dict, context) -> None:
             with tempfile.TemporaryDirectory() as tmp:
                 local = str(Path(tmp) / Path(key).name)
                 s3.download_file(bucket, key, local)
-                age = datetime.now(UTC).year - user.birth_year if user.birth_year else None
                 result = score_video(
                     local,
                     live.station,
                     meter,
                     lambda s=live.station, f=scorer_for: f(s),
                     sample_fps=15,
-                    age=age if age is not None and age >= 18 else None,
                 )
-            save_attempt(session, user, result, source="rescore", model_versions=versions)
+            # save_attempt owns the age rule: Station Points use the year the Attempt was made.
+            save_attempt(
+                session, user, result, source="rescore", model_versions=versions, started_at=live.started_at
+            )
             clip.status = "rescored"
             print(emf_line(live.station, abs(live.valid_reps - result.valid_reps), meter.mean))

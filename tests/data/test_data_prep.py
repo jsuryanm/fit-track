@@ -5,13 +5,14 @@ import numpy as np
 import pytest
 from scipy.io import savemat
 
+from ippt.common.config import default_scoring
+from ippt.common.keypoints import KP
 from ippt.data.penn_action import convert_penn_action, penn_label_to_yolo_lines, penn_to_coco
 from ippt.data.repcount import load_repcount, phase_labels
 from ippt.data.splits import split_by_group
-from ippt.features import frame_features
-from ippt.keypoints import KP
+from ippt.data.synth import RepSpec, synth_attempt
 from ippt.labeling.agreement import cohen_kappa
-from ippt.synth import RepSpec, synth_attempt
+from ippt.scoring.features import frame_features
 
 
 def test_penn_to_coco_maps_joints_and_zeroes_face_extras():
@@ -79,7 +80,7 @@ def test_phase_labels_follow_the_rep_shape():
     frames = synth_attempt("push_up", [RepSpec(None)] * 2, fps=30)
     feats = np.array([frame_features(f.detections[0].keypoints) for f in frames])
     reps = [(15, 63), (72, 120)]  # frame spans of the two 48-frame Reps
-    labels = phase_labels(feats, reps, "push_up")
+    labels = phase_labels(feats, reps, "push_up", default_scoring())
     assert len(labels) == len(frames)
     assert labels[0] == "top" and labels[66] == "top"
     assert {"going_down", "bottom", "going_up"} <= set(labels[15:64])

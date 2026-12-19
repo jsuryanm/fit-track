@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from ippt.features import FEATURE_NAMES, angle, frame_features, near_side
-from ippt.keypoints import KP
+from ippt.common.keypoints import KP
+from ippt.scoring.features import FEATURE_NAMES, angle, frame_features, near_side
 
 
 def pushup_top_pose() -> np.ndarray:

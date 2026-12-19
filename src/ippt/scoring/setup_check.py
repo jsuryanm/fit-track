@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ippt.config import SetupCheckConfig, Station
-from ippt.keypoints import KP, Detection, Frame
+from ippt.common.config import SetupCheckConfig, Station
+from ippt.common.keypoints import KP, Detection, Frame
 
 MESSAGES = {
     "one_person": "Make sure only you are in front of the camera",

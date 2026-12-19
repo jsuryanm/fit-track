@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from ippt.common.settings import get_settings
 from ippt.db.models import Attempt, Clip, User
-from ippt.schemas import ClipRequest, PresignedUpload
-from ippt.settings import get_settings
+from ippt.db.schemas import ClipRequest, PresignedUpload
 from services.api.deps import current_user, get_s3, get_session
 
 router = APIRouter(tags=["clips"])
@@ -26,7 +26,7 @@ def request_clip_upload(
     attempt = session.get(Attempt, attempt_id)
     if attempt is None or attempt.user_id != user.id:
         raise HTTPException(404, "attempt not found")
-    if not session.get(User, user.id).consent_rescore:
+    if not user.consent_rescore:
         raise HTTPException(403, "clip upload is opt-in: enable it in your profile first")
     key = f"clips/{user.id}/{attempt.id}.{'webm' if data.content_type == 'video/webm' else 'mp4'}"
     post = s3.generate_presigned_post(

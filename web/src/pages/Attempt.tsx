@@ -11,7 +11,7 @@ export function AttemptPage({
 }: { camera: CameraPose; station: Station; age: number | null; onDone: (r: AttemptResult, clip: Blob | null) => void }) {
   const rulebook = defaultRulebook();
   const cfg = defaultScoring();
-  const scorer = useRef(new Scorer(station, new ThresholdPhaseModel(station), rulebook, cfg));
+  const scorer = useRef(new Scorer(station, new ThresholdPhaseModel(station, cfg), rulebook, cfg));
   const [frame, setFrame] = useState<Frame | null>(null);
   const [count, setCount] = useState(0);
   const [last, setLast] = useState<RepResult | null>(null);

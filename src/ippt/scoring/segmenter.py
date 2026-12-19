@@ -11,16 +11,12 @@ from typing import Protocol
 
 import numpy as np
 
-from ippt.config import Station
-from ippt.features import FEATURE_NAMES
+from ippt.common.config import ScoringConfig, Station
+from ippt.scoring.features import FEATURE_NAMES
 
 PHASES = ("top", "going_down", "bottom", "going_up")
 
 _F = {n: i for i, n in enumerate(FEATURE_NAMES)}
-# Driving feature per Station, with its value at the top and the bottom of a normal Rep.
-_DRIVE = {"push_up": ("elbow_angle", 178.0, 70.0), "sit_up": ("torso_floor_angle", 4.0, 82.0)}
-_TOP_BELOW, _BOTTOM_ABOVE = 0.35, 0.75  # thresholds on depth p: 0 = top, 1 = bottom
-_MOVE_EPS = 0.03  # smallest change in p that counts as movement
 
 
 class PhaseModel(Protocol):
@@ -32,20 +28,22 @@ class PhaseModel(Protocol):
 class ThresholdPhaseModel:
     """Baseline phase model: depth of the driving joint plus the direction it is moving."""
 
-    def __init__(self, station: Station):
-        self.col, self.top_ref, self.bottom_ref = _DRIVE[station]
+    def __init__(self, station: Station, cfg: ScoringConfig):
+        self.cfg = cfg
+        ref = cfg.drive[station]
+        self.col, self.top_ref, self.bottom_ref = ref.feature, ref.top, ref.bottom
 
     def _depth(self, x: np.ndarray) -> np.ndarray:
         p = (x - self.top_ref) / (self.bottom_ref - self.top_ref)
         return np.clip(p, 0.0, 1.0)
 
     def predict(self, window: np.ndarray) -> str:
-        p = self._depth(window[-45:, _F[self.col]])
-        if p[-1] < _TOP_BELOW:
+        p = self._depth(window[-self.cfg.phase_window_frames :, _F[self.col]])
+        if p[-1] < self.cfg.top_below:
             return "top"
-        if p[-1] > _BOTTOM_ABOVE:
+        if p[-1] > self.cfg.bottom_above:
             return "bottom"
-        moved = np.nonzero(np.abs(p - p[-1]) > _MOVE_EPS)[0]
+        moved = np.nonzero(np.abs(p - p[-1]) > self.cfg.move_eps)[0]
         if len(moved) == 0:
             return "going_down"
         return "going_down" if p[-1] > p[moved[-1]] else "going_up"
@@ -61,9 +59,9 @@ class RepSpan:
 
 
 class RepSegmenter:
-    def __init__(self, station: Station, min_phase_frames: int = 3):
+    def __init__(self, station: Station, cfg: ScoringConfig):
         self.station = station
-        self.min_phase_frames = min_phase_frames
+        self.min_phase_frames = cfg.min_phase_frames
         self._idx = -1
         self._phase = "top"
         self._cand: str | None = None
@@ -109,17 +107,19 @@ class RepSegmenter:
         return span
 
 
-def settle_end(station: Station, feats: np.ndarray, times: list[int], span: RepSpan, window_ms: float) -> int:
+def settle_end(
+    station: Station, feats: np.ndarray, times: list[int], span: RepSpan, cfg: ScoringConfig
+) -> int:
     """Frame index where the Rep really ends: the Subject's return to the start position.
 
     The phase model reports "top" while the driving joint is still part-way back, so the span ends
-    early. The judge reads the top of the Rep, so the end moves to the frame (within `window_ms`
+    early. The judge reads the top of the Rep, so the end moves to the frame (within `cfg.settle_ms`
     after the span) where the driving joint is closest to its start-position value. The start is
     left alone: the Rep's top is where it ends, and the frames before it belong to the previous Rep.
     """
-    col, top_ref, _ = _DRIVE[station]
+    col, top_ref = cfg.drive[station].feature, cfg.drive[station].top
     hi = span.end_idx
-    while hi < len(feats) - 1 and times[hi + 1] - times[span.end_idx] <= window_ms:
+    while hi < len(feats) - 1 and times[hi + 1] - times[span.end_idx] <= cfg.settle_ms:
         hi += 1
     dist = np.abs(feats[span.end_idx : hi + 1, _F[col]] - top_ref)
     return span.end_idx + int(np.argmin(dist))

@@ -15,16 +15,16 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ippt.config import Station, default_rulebook, default_scoring
+from ippt.common.config import Station, default_rulebook, default_scoring
+from ippt.common.exceptions import DataError
+from ippt.common.keypoints import Detection, Frame
 from ippt.data.repcount import load_repcount
 from ippt.eval.metrics import count_mae, obo, pck
-from ippt.exceptions import DataError
-from ippt.keypoints import Detection, Frame
-from ippt.pose import PoseEstimator
-from ippt.scoring import Scorer
-from ippt.segmenter import ThresholdPhaseModel
-from ippt.tracking import SubjectLock
-from ippt.video import score_video
+from ippt.inference.pose import PoseEstimator
+from ippt.inference.video import score_video
+from ippt.scoring.scorer import Scorer
+from ippt.scoring.segmenter import ThresholdPhaseModel
+from ippt.scoring.tracking import SubjectLock
 
 
 def evaluate_counts(
@@ -54,7 +54,7 @@ def evaluate_counts(
 
 def id_switches(frames: list[Frame], truth: Callable[[Frame], Detection]) -> int:
     """Frames where Subject Lock follows someone other than the true Subject (losing them is not a switch)."""
-    lock, switches = SubjectLock(), 0
+    lock, switches = SubjectLock(default_scoring()), 0
     if not lock.lock(frames[0]):
         return 0
     for f in frames:
@@ -93,7 +93,8 @@ def evaluate_pose_pck(
 
 
 def scorer_for(station: Station) -> Callable[[], Scorer]:
-    return lambda: Scorer(station, ThresholdPhaseModel(station), default_rulebook(), default_scoring())
+    cfg = default_scoring()
+    return lambda: Scorer(station, ThresholdPhaseModel(station, cfg), default_rulebook(), cfg)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,10 +109,10 @@ def main(argv: list[str] | None = None) -> int:
 
     def make_pose() -> PoseEstimator:
         if args.model.endswith(".onnx"):
-            from ippt.pose import OnnxPose
+            from ippt.inference.pose import OnnxPose
 
             return OnnxPose(args.model)
-        from ippt.pose import UltralyticsPose
+        from ippt.inference.pose import UltralyticsPose
 
         return UltralyticsPose(args.model, track=True)
 

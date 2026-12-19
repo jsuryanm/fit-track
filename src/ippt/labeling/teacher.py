@@ -4,10 +4,10 @@ from pathlib import Path
 
 import cv2
 
+from ippt.common.exceptions import DataError
+from ippt.common.log import get_logger
 from ippt.data.yolo import yolo_pose_line
-from ippt.exceptions import DataError
-from ippt.log import get_logger
-from ippt.pose import PoseEstimator, UltralyticsPose
+from ippt.inference.pose import PoseEstimator, UltralyticsPose
 
 log = get_logger(__name__)
 

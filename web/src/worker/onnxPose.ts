@@ -1,4 +1,4 @@
-/** YOLO26-pose in the browser (onnxruntime-web: WebGPU, falling back to WASM). Mirrors ippt/pose.py. */
+/** YOLO26-pose in the browser (onnxruntime-web: WebGPU, falling back to WASM). Mirrors ippt/inference/pose.py. */
 import type { Detection } from "../core/keypoints";
 
 /** Decode the NMS-free output [N, 6 + 17*3]: x1 y1 x2 y2 score class + 17 × (x, y, conf). */
