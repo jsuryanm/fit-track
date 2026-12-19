@@ -15,13 +15,34 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: aws-actions/setup-sam@v2
+      - uses: astral-sh/setup-uv@v5
+      - name: Apply database migrations
+        # Additive migrations run before the new code starts (see docs/running-the-project.md 8.5).
+        env:
+          IPPT_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: uv run --extra api alembic upgrade head
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push the two images
+        # The ECR repositories ippt-api and ippt-rescore must exist, and the stack must have been
+        # created once by hand (the models bucket comes from it). pose.onnx is published by model-release.
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          mkdir -p models
+          aws s3 cp s3://${{ secrets.MODELS_BUCKET }}/models/pose.onnx models/pose.onnx
+          for name in api rescore; do
+            docker build -f services/$name/Dockerfile -t $REGISTRY/ippt-$name:${{ github.sha }} .
+            docker push $REGISTRY/ippt-$name:${{ github.sha }}
+          done
       - name: Build and deploy stack
         run: |
           cd infra
           sam build
           sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
             --parameter-overrides BudgetEmail=${{ secrets.BUDGET_EMAIL }} \
-            ApiImageUri=${{ secrets.API_IMAGE_URI }} RescoreImageUri=${{ secrets.RESCORE_IMAGE_URI }}
+            ApiImageUri=${{ steps.ecr.outputs.registry }}/ippt-api:${{ github.sha }} \
+            RescoreImageUri=${{ steps.ecr.outputs.registry }}/ippt-rescore:${{ github.sha }}
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
       - name: Build and publish the web app
