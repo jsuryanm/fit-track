@@ -1,4 +1,4 @@
-.PHONY: db-up db-down test lint fixtures openapi data train eval export rescore-local web-test web-build deploy retrain notebooks
+.PHONY: versions db-up db-down test lint fixtures openapi data train eval export rescore-local web-test web-build deploy retrain notebooks
 
 db-up:           ## Start the local Postgres the tests need
 	docker compose up -d --wait postgres
@@ -24,7 +24,7 @@ data:            ## Download-free prep: expects raw datasets under data/raw (see
 	uv run --extra train dvc repro prepare_penn
 
 train:           ## Pose fine-tune + segmenter + (v1.1) judge. Needs a GPU for the pose stage.
-	uv run --extra train dvc repro train_pose train_segmenter
+	uv run --extra train dvc repro train_pose train_segmenter train_segmenter_sit_up
 
 eval:            ## Metrics + eval gate on the frozen test sets
 	uv run --extra train dvc repro evaluate
@@ -32,6 +32,9 @@ eval:            ## Metrics + eval gate on the frozen test sets
 
 export:          ## Export ONNX models to models/
 	uv run --extra train dvc repro export
+
+versions:        ## Write models/versions.json (content hashes the re-score Lambda stores with each Attempt)
+	uv run --extra train dvc repro versions
 
 rescore-local:   ## Score a local video: make rescore-local VIDEO=clip.mp4 STATION=push_up
 	uv run --extra serve python -m ippt.cli score-video $(VIDEO) --station $(STATION)

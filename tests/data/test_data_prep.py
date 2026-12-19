@@ -8,7 +8,7 @@ from scipy.io import savemat
 from ippt.common.config import default_scoring
 from ippt.common.keypoints import KP
 from ippt.data.penn_action import convert_penn_action, penn_label_to_yolo_lines, penn_to_coco
-from ippt.data.repcount import load_repcount, phase_labels
+from ippt.data.repcount import build_segmenter_data, load_repcount, phase_labels
 from ippt.data.splits import split_by_group
 from ippt.data.synth import RepSpec, synth_attempt
 from ippt.labeling.agreement import cohen_kappa
@@ -103,3 +103,49 @@ def test_cohen_kappa_known_values():
     assert cohen_kappa(["a", "b", "a"], ["a", "b", "a"]) == 1.0
     assert cohen_kappa([1, 0, 1, 0], [0, 1, 0, 1]) == -1.0
     json.dumps(cohen_kappa([1, 1], [1, 1]))  # all-same labels: defined as 1.0, not NaN
+
+
+def test_build_segmenter_data_writes_the_layout_load_sequences_reads(tmp_path):
+    from ippt.data.synth import RepSpec, synth_attempt
+    from ippt.scoring.segmenter import PHASES
+    from ippt.train.tcn import load_sequences
+
+    frames = synth_attempt("push_up", [RepSpec(None, 1.6)] * 3, fps=30)
+    videos = tmp_path / "videos"
+    videos.mkdir()
+    writer = cv2.VideoWriter(str(videos / "a.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 30, (64, 64))
+    for _ in frames:
+        writer.write(np.zeros((64, 64, 3), np.uint8))
+    writer.release()
+    csv = tmp_path / "annotation.csv"
+    csv.write_text("name,class,count,L1,L2,L3,L4\na.mp4,push_up,2,20,70,80,130\n")
+
+    calls = iter(frames)  # the fake pose "sees" the synthetic Attempt, one Frame per decoded video frame
+    n = build_segmenter_data(
+        csv,
+        videos,
+        "push_up",
+        lambda _img: next(calls).detections,
+        default_scoring(),
+        tmp_path / "out.npz",
+        sample_fps=30,
+    )
+
+    feats, labels = load_sequences(tmp_path / "out.npz")
+    assert n == 1 and len(feats) == 1 and len(feats[0]) == len(labels[0])
+    assert set(labels[0]) <= set(range(len(PHASES)))
+    assert PHASES.index("bottom") in labels[0]
+
+
+def test_write_versions_hashes_the_model_files(tmp_path):
+    from ippt.common.exceptions import ModelError
+    from ippt.inference.onnx_models import write_versions
+
+    with pytest.raises(ModelError):
+        write_versions(tmp_path)
+    (tmp_path / "pose.onnx").write_bytes(b"a")
+    (tmp_path / "tcn_push_up.onnx").write_bytes(b"b")
+    (tmp_path / "other.onnx").write_bytes(b"c")
+    versions = write_versions(tmp_path)
+    assert set(versions) == {"pose", "tcn_push_up"}
+    assert json.loads((tmp_path / "versions.json").read_text()) == versions

@@ -159,11 +159,11 @@ in `dvc.lock`.
 
 ### 5.3 What is not automated yet
 
-- `dvc.yaml` expects `data/processed/repcount_push_up.npz` for the Rep Segmenter, but **no command creates it yet**.
-  `data/repcount.py` can read RepCount and build phase labels; a small script that turns them into the `.npz`
-  (arrays `feats`, `labels`, `offsets`, see `train/tcn.py`) still has to be written.
-- Without it, `train-tcn` and `train-judge` train on **synthetic** data (set `data: null` in the config). That is a
-  smoke test, not a real model.
+- The Rep Segmenter data is built by `prepare_repcount_push_up` and `prepare_repcount_sit_up` (`ippt.cli prepare-repcount`):
+  it runs `models/pose.onnx` over every RepCount clip of the Station, sampled at 15 fps, and saves the features and
+  phase labels as `data/processed/repcount_<station>.npz`. So it needs `models/pose.onnx` first (section 6).
+- `train-judge` trains on **synthetic** Reps (`data: null` in `configs/judge/gru.yaml`) until Fault Recordings are labelled.
+  That is a smoke test, not a real model.
 - Label Studio helpers and the teacher labeller exist in `src/ippt/labeling/`, but there is no pipeline stage that
   calls them.
 
@@ -178,7 +178,7 @@ in `dvc.lock`.
 | Pose (YOLO26n-pose) | `models/pose.onnx` | **Yes**, for video scoring, re-score and the web app | `train_pose`, `export` |
 | Rep Segmenter (TCN) | `models/tcn_<station>.onnx` | No: falls back to the threshold phase model | `train_segmenter` |
 | Learned judge (GRU) | `models/judge.onnx` | No: no shadow verdicts without it | `train_judge` |
-| Version record | `models/versions.json` | No | Nothing writes it yet |
+| Version record | `models/versions.json` | No | `versions` stage (`make versions`): a content hash per model file |
 
 `models/` is git-ignored. Weights are produced by training or fetched with `dvc pull`.
 Ultralytics YOLO26 is **AGPL-3.0**, which is why this repository is AGPL-3.0 (ADR 0002).
@@ -201,7 +201,7 @@ Add `--age 25` through `uv run python -m ippt.cli score-video … --age 25` to g
 
 ```bash
 make data          # 1. prepare Penn Action (section 5.1)
-make train         # 2. dvc repro train_pose train_segmenter
+make train         # 2. dvc repro train_pose train_segmenter train_segmenter_sit_up
 make eval          # 3. metrics on the frozen test sets + the eval gate
 make export        # 4. models/pose.onnx from runs/pose/yolo26n/weights/best.pt
 ```
@@ -212,10 +212,12 @@ What each step runs (`dvc.yaml`):
 |-------|---------|--------|
 | `prepare_penn` | `ippt.cli prepare-penn` | `data/yolo/penn_action/` |
 | `train_pose` | `ippt.cli train-pose --config configs/pose/yolo26n.yaml` | `runs/pose/yolo26n/` |
-| `train_segmenter` | `train-tcn`, `export tcn`, copy | `models/segmenter/push_up/`, `models/tcn_push_up.onnx` |
+| `prepare_repcount_push_up`, `prepare_repcount_sit_up` | `ippt.cli prepare-repcount` (needs `models/pose.onnx`) | `data/processed/repcount_<station>.npz` |
+| `train_segmenter`, `train_segmenter_sit_up` | `train-tcn`, `export tcn`, copy | `models/segmenter/<station>/`, `models/tcn_<station>.onnx` |
 | `train_judge` | `train-judge`, `export judge`, copy | `models/judge/`, `models/judge.onnx` |
 | `evaluate` | `python -m ippt.eval.run …` | `metrics/candidate.json` |
 | `export` | `yolo export … format=onnx` | `models/pose.onnx` |
+| `versions` | `ippt.cli write-versions` | `models/versions.json` |
 
 Training settings are in `configs/pose/yolo26n.yaml` (100 epochs, image size 640, batch 16), `configs/segmenter/tcn.yaml`
 and `configs/judge/gru.yaml`. Runs are logged to MLflow. Run `dvc repro` on a single stage with
@@ -248,7 +250,7 @@ A failed gate means: do not ship that model.
 ### 6.6 Retraining later
 
 ```bash
-make retrain      # dvc repro train_pose train_segmenter evaluate, then the eval gate (GPU)
+make retrain      # dvc repro train_pose train_segmenter train_segmenter_sit_up evaluate, then the eval gate (GPU)
 ```
 
 Retraining is manual, after a drift alarm or monthly. Opt-in clips are **not** pulled into training yet (clips are
@@ -346,8 +348,8 @@ docker push $REGISTRY/ippt-api:latest
 docker push $REGISTRY/ippt-rescore:latest
 ```
 
-Use immutable tags (a git SHA) rather than `latest` so a rollback is one parameter change. Neither Docker build has
-been run end to end in this repository yet; expect to fix small issues the first time.
+Use immutable tags (a git SHA) rather than `latest` so a rollback is one parameter change. Both images were built locally
+and their handlers import cleanly; they have not been run against real AWS.
 
 ### 8.4 🚨 Create the stack
 
@@ -408,7 +410,7 @@ and the bucket policy allows only that one object (`models/pose.onnx`), so other
 | `ci.yml` | Push, pull request | Python tests (with a Postgres service), ruff, mypy, web tests, OpenAPI drift check |
 | `eval.yml` | Pull request touching `metrics/candidate.json`, `configs/gate.yaml` or `src/ippt/eval/` | Runs the eval gate and comments the table |
 | `model-release.yml` | Manual | Pulls `models/pose.onnx` with DVC, checks the gate, copies it to the models bucket |
-| `deploy.yml` | Manual or a `v*` tag | `sam build` + `sam deploy`, builds and publishes the web app |
+| `deploy.yml` | Manual or a `v*` tag | Runs Alembic migrations, builds and pushes both images, `sam build` + `sam deploy`, builds and publishes the web app |
 
 `deploy.yml` signs in to AWS with **OIDC** (no stored keys). Create an IAM role that GitHub may assume, then add these
 repository secrets:
@@ -417,11 +419,14 @@ repository secrets:
 |--------|-------|
 | `AWS_DEPLOY_ROLE_ARN` | ARN of the role GitHub assumes |
 | `BUDGET_EMAIL` | Email for the budget alert |
-| `API_IMAGE_URI`, `RESCORE_IMAGE_URI` | The image URIs from section 8.3 |
+| `DATABASE_URL` | Neon connection string used for migrations (stored as a secret, never printed) |
 | `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID` | Stack outputs |
 | `WEB_BUCKET`, `DISTRIBUTION_ID`, `MODELS_BUCKET` | Stack outputs |
 
-The workflow does not build or push images, and it does not run migrations: do sections 8.3 and 8.5 first.
+The workflow builds and pushes the images to the ECR repositories `ippt-api` and `ippt-rescore` and runs the migrations,
+so the deploy role also needs ECR push and S3 read on the models bucket. It cannot do the **first** deploy: the models
+bucket comes from the stack, so create the stack by hand once (sections 8.3 to 8.6) and publish `pose.onnx` with
+`model-release` before using it.
 
 ### 8.8 Check that it works
 
@@ -457,6 +462,7 @@ The workflow does not build or push images, and it does not run migrations: do s
 | `make eval` | Metrics and the eval gate |
 | `make export` | Export `models/pose.onnx` |
 | `make retrain` | Retrain, evaluate, gate |
+| `make versions` | Write `models/versions.json` |
 | `make rescore-local VIDEO=… STATION=push_up` | Score a local video |
 | 🚨 `make deploy` | `sam build` + `sam deploy` |
 | `make notebooks` | Check and run all teaching notebooks (slow; needs the notebook database) |
@@ -501,12 +507,9 @@ The workflow does not build or push images, and it does not run migrations: do s
 Honest list of things that are not done or not proven, so nobody is surprised:
 
 - **No real training run has been verified here.** Tests cover the training code on synthetic data only.
-- **No command builds `data/processed/repcount_push_up.npz`**, and the sit-up Rep Segmenter is never trained.
-- **`models/versions.json` is read by the re-score Lambda but nothing writes it.**
+- **The new RepCount and `versions` stages have only run on synthetic data in tests**, never on the real dataset.
 - **The learned judge** trains on synthetic Reps until Fault Recordings are labelled by two Raters.
-- **Docker images, `sam deploy`, Cognito and S3 flows have never run** against real AWS. Expect a shake-out deploy.
-- **The deploy workflow does not push images or run migrations.**
-- `FastAPI` warns that `root_path="/api"` is deprecated in `services/api/main.py`.
+- **`sam deploy`, Cognito, S3 and the updated `deploy.yml` have never run** against real AWS. Expect a shake-out deploy.
 - Points tables are for male servicemen only and are marked unverified.
 
 See also: [`code-guide.md`](./code-guide.md), [`SPEC.md`](../SPEC.md), [`GLOSSARY.md`](../GLOSSARY.md), [`docs/adr/`](./adr/).

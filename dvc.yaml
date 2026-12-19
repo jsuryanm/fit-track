@@ -8,6 +8,20 @@ stages:
     cmd: uv run --extra train python -m ippt.cli train-pose --config configs/pose/yolo26n.yaml
     deps: [data/yolo/penn_action, configs/pose/yolo26n.yaml]
     outs: [runs/pose/yolo26n]
+  prepare_repcount_push_up:
+    cmd: >-
+      uv run --extra train python -m ippt.cli prepare-repcount --annotation data/raw/RepCount/annotation.csv
+      --videos data/raw/RepCount/videos --station push_up --pose models/pose.onnx
+      --out data/processed/repcount_push_up.npz
+    deps: [data/raw/RepCount, models/pose.onnx, src/ippt/data/repcount.py]
+    outs: [data/processed/repcount_push_up.npz]
+  prepare_repcount_sit_up:
+    cmd: >-
+      uv run --extra train python -m ippt.cli prepare-repcount --annotation data/raw/RepCount/annotation.csv
+      --videos data/raw/RepCount/videos --station sit_up --pose models/pose.onnx
+      --out data/processed/repcount_sit_up.npz
+    deps: [data/raw/RepCount, models/pose.onnx, src/ippt/data/repcount.py]
+    outs: [data/processed/repcount_sit_up.npz]
   train_segmenter:
     cmd: >-
       uv run --extra train python -m ippt.cli train-tcn --config configs/segmenter/tcn.yaml &&
@@ -15,6 +29,13 @@ stages:
       cp models/segmenter/push_up/tcn.onnx models/tcn_push_up.onnx
     deps: [configs/segmenter/tcn.yaml, data/processed/repcount_push_up.npz]
     outs: [models/segmenter/push_up, models/tcn_push_up.onnx]  # tcn_<station>.onnx: the name the re-score Lambda loads
+  train_segmenter_sit_up:
+    cmd: >-
+      uv run --extra train python -m ippt.cli train-tcn --config configs/segmenter/tcn_sit_up.yaml &&
+      uv run --extra train python -m ippt.cli export tcn --checkpoint models/segmenter/sit_up/tcn.pt &&
+      cp models/segmenter/sit_up/tcn.onnx models/tcn_sit_up.onnx
+    deps: [configs/segmenter/tcn_sit_up.yaml, data/processed/repcount_sit_up.npz]
+    outs: [models/segmenter/sit_up, models/tcn_sit_up.onnx]
   train_judge:
     cmd: >-
       uv run --extra train python -m ippt.cli train-judge --config configs/judge/gru.yaml &&
@@ -35,3 +56,7 @@ stages:
       cp runs/pose/yolo26n/weights/best.onnx models/pose.onnx
     deps: [runs/pose/yolo26n]
     outs: [models/pose.onnx]
+  versions:
+    cmd: uv run python -m ippt.cli write-versions --models models
+    deps: [models/pose.onnx, models/tcn_push_up.onnx, models/tcn_sit_up.onnx, models/judge.onnx]
+    outs: [models/versions.json]

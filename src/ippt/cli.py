@@ -21,6 +21,14 @@ def main(argv: list[str] | None = None) -> int:
     exp = sub.add_parser("export")
     exp.add_argument("model", choices=["tcn", "judge"])
     exp.add_argument("--checkpoint", required=True)
+    rc = sub.add_parser("prepare-repcount")
+    rc.add_argument("--annotation", required=True)
+    rc.add_argument("--videos", required=True)
+    rc.add_argument("--station", required=True, choices=["push_up", "sit_up"])
+    rc.add_argument("--pose", default="models/pose.onnx")
+    rc.add_argument("--out", required=True)
+    ver = sub.add_parser("write-versions")
+    ver.add_argument("--models", default="models")
     vid = sub.add_parser("score-video")
     vid.add_argument("video")
     vid.add_argument("--station", required=True, choices=["push_up", "sit_up"])
@@ -34,6 +42,19 @@ def main(argv: list[str] | None = None) -> int:
         from ippt.data.penn_action import convert_penn_action
 
         convert_penn_action(args.root, args.out)
+    elif args.cmd == "prepare-repcount":
+        from ippt.common.config import default_scoring
+        from ippt.data.repcount import build_segmenter_data
+        from ippt.inference.pose import OnnxPose
+
+        n = build_segmenter_data(
+            args.annotation, args.videos, args.station, OnnxPose(args.pose), default_scoring(), args.out
+        )
+        print(f"wrote {n} {args.station} clips to {args.out}")
+    elif args.cmd == "write-versions":
+        from ippt.inference.onnx_models import write_versions
+
+        print(write_versions(args.models))
     elif args.cmd == "train-pose":
         from ippt.train.pose import PoseTrainConfig, train_pose
 

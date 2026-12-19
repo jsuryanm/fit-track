@@ -1,5 +1,7 @@
 """ONNX Runtime wrappers for the learned models. No torch import: these run in the Lambda and in tests."""
 
+import hashlib
+import json
 from pathlib import Path
 
 import numpy as np
@@ -58,3 +60,20 @@ class OnnxLearnedJudge:
         reasons = [REASON_CODES[i] for i in own if probs[i] >= self.threshold]
         measurements = {REASON_CODES[i]: float(probs[i]) for i in own}
         return RepVerdict("no_count" if reasons else "valid", reasons, measurements, judge="learned")
+
+
+def write_versions(models_dir: str | Path) -> dict[str, str]:
+    """Write `versions.json`: a short content hash of every model file the re-score Lambda may load.
+
+    The hash changes exactly when the file does, so each stored Attempt says which model scored it.
+    """
+    models = Path(models_dir)
+    versions = {
+        f.stem: hashlib.sha256(f.read_bytes()).hexdigest()[:12]
+        for f in sorted(models.glob("*.onnx"))
+        if f.stem == "pose" or f.stem == "judge" or f.stem.startswith("tcn_")
+    }
+    if "pose" not in versions:
+        raise ModelError(f"no pose.onnx in {models}")
+    (models / "versions.json").write_text(json.dumps(versions, indent=2) + "\n")
+    return versions

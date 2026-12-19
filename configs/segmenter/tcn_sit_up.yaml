@@ -1,0 +1,12 @@
+# Learned Rep segmenter, one model per Station. data: null trains on synthetic Attempts (smoke test).
+station: sit_up
+out_dir: models/segmenter/sit_up
+data: data/processed/repcount_sit_up.npz
+epochs: 40
+steps_per_epoch: 50
+batch_size: 16
+seq_len: 128
+lr: 0.003
+channels: 96
+layers: 4
+seed: 0

@@ -4,5 +4,5 @@
 # `consent_training`, and no stage labels them. Add the pull back together with a consent_training
 # filter and a teacher-label stage (src/ippt/labeling/teacher.py), never as a plain bucket sync.
 set -euo pipefail
-uv run --extra train dvc repro train_pose train_segmenter evaluate
+uv run --extra train dvc repro train_pose train_segmenter train_segmenter_sit_up evaluate
 uv run python -m ippt.eval.gate metrics/candidate.json
