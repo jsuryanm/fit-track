@@ -399,7 +399,7 @@ aws s3 cp ../models/pose.onnx s3://<ModelsBucketName>/models/pose.onnx   # the m
 ```
 
 The object key must be `models/pose.onnx`: CloudFront serves `/models/*` from the models bucket with no origin path,
-and the bucket policy allows only `models/*`. Test `https://<SiteUrl>/models/pose.onnx` after the first upload.
+and the bucket policy allows only that one object (`models/pose.onnx`), so other files in the bucket stay private. Test `https://<SiteUrl>/models/pose.onnx` after the first upload.
 
 ### 8.7 Automated deploys (GitHub Actions)
 
