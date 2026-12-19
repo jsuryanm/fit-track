@@ -9,10 +9,24 @@ the way an ELISS rater would. Real-time in the browser, re-scored on AWS from op
 
 ## How it works
 
+```mermaid
+flowchart LR
+    cam["Phone camera"] --> pose["YOLO26-pose<br/>(ONNX Runtime Web)"]
+    pose --> scorer["Scorer<br/>(TypeScript port)"]
+    scorer --> live["Valid Reps, No-counts<br/>+ reasons"]
+    live -->|save Attempt| api["FastAPI on Lambda"]
+    api --> db[("Neon Postgres")]
+    cam -.->|opt-in Attempt Clip| s3[("S3<br/>30-day expiry")]
+    s3 --> rescore["Re-score Lambda<br/>(Python Scorer)"]
+    rescore --> db
+    db --> hist["History, drift alarms"]
 ```
-phone camera ──► YOLO26-pose (ONNX Runtime Web) ──► SubjectLock ──► Scorer ──► Valid Reps, No-counts + reasons
-                                                                         │
-                          opt-in Attempt Clip ──► S3 ──► re-score Lambda ─┴─► Neon Postgres ──► History, drift alarms
+
+The six pipeline stages. Pose (②) is a separate seam; the Scorer itself covers ③–⑥:
+
+```mermaid
+flowchart LR
+    S1["① Setup Check"] --> S2["② Pose"] --> S3["③ Subject Lock"] --> S4["④ Rep Segmenter"] --> S5["⑤ Rep Judge"] --> S6["⑥ Station Points"]
 ```
 
 - **Scorer** (`src/ippt/scoring/scorer.py`, ported to `web/src/core/scorer.ts`) is the one deep module: pose frames in,
