@@ -48,6 +48,7 @@ This course teaches you how to take a model out of its training framework and ru
 
 - Python 3.12+
 - No GPU needed — everything runs on CPU with `CPUExecutionProvider`
+- `onnxscript` installed: `torch.onnx.export(..., dynamo=True)` needs it (`pip install onnxscript`)
 - Basic Python and a little PyTorch (`nn.Module`, tensors)
 
 ### 1. Install Dependencies
@@ -128,9 +129,9 @@ onnx/
 - Validate with `onnx.checker` and run with `onnx.reference.ReferenceEvaluator`
 
 ### Notebook 04: Exporting from PyTorch
-- `torch.onnx.export` with `dynamo=True` (default, needs `onnxscript`) vs `dynamo=False` (TorchScript)
-- Input/output names, `dynamic_axes` vs `dynamic_shapes`
-- Export pitfalls: train mode, Python control flow
+- `torch.onnx.export(..., dynamo=True)` → `ONNXProgram.save()`; why `dynamo=False` (TorchScript) is deprecated
+- Input/output names and `dynamic_shapes` (and the size-1 trap)
+- Export pitfalls: train mode, data-dependent control flow and `torch.cond`
 
 ### Notebook 05: Inference with ONNX Runtime
 - `InferenceSession`, inputs/outputs metadata, `run()`
@@ -192,17 +193,17 @@ python -c "import onnx, onnxruntime; print(onnx.__version__, onnxruntime.__versi
 
 #### 2. `ModuleNotFoundError: No module named 'onnxscript'` from `torch.onnx.export`
 
-Since PyTorch 2.9 the default exporter is the new `dynamo=True` one, which needs `onnxscript`.
-Either install it (`pip install onnxscript`) or pass `dynamo=False` to use the older TorchScript exporter.
-The notebooks use `dynamo=False` so they run without `onnxscript`, and show the new path where it is available.
+Since PyTorch 2.9 the default exporter is the `dynamo=True` one, and it needs `onnxscript`.
+Install it: `pip install onnxscript`. Don't switch to `dynamo=False`: that TorchScript path is deprecated.
 
-#### 3. `DeprecationWarning: You are using the legacy TorchScript-based ONNX export`
+#### 3. `Constraints violated (batch)!` when exporting
 
-Expected with `dynamo=False`. It still works; the notebooks hide the warning after Notebook 04 explains it.
+You marked an axis dynamic but the example input has size 1 on it. Use an example batch of 2 or more
+(see Notebook 04).
 
 #### 4. `INVALID_ARGUMENT : Got invalid dimensions for input`
 
-The model was exported with a fixed batch size. Re-export with `dynamic_axes={"input": {0: "batch"}}`
+The model was exported with a fixed batch size. Re-export with `dynamic_shapes=({0: "batch"},)`
 (see Notebook 04), or feed exactly the shape printed by `session.get_inputs()[0].shape`.
 
 #### 5. `No Adapter From Version $14 for Relu` from the version converter

@@ -86,9 +86,6 @@ class RepSegmenter:
             if self._cand_n >= self.min_phase_frames:
                 return self._enter(phase, t_ms)
             return None
-        return self._note(t_ms)
-
-    def _note(self, t_ms: int) -> None:
         if self._phase == "going_up" and self._start is not None:
             self._last_up = (t_ms, self._idx)
         return None

@@ -11,6 +11,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --extra serve --extra api
       - run: uv run ruff check .
+      - run: uv run mypy src
       - run: uv run pytest -q
   web:
     runs-on: ubuntu-latest

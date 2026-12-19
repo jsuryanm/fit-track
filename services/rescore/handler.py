@@ -66,9 +66,13 @@ def build_runtime():
     models = Path(get_settings().models_dir)
     rulebook, cfg = default_rulebook(), default_scoring()
     judge = OnnxLearnedJudge(models / "judge.onnx") if (models / "judge.onnx").exists() else None
+    if judge is None:
+        log.warning("no {} : learned judge off", models / "judge.onnx")
 
     def scorer(station: Station) -> Scorer:
         tcn = models / f"tcn_{station}.onnx"
+        if not tcn.exists():
+            log.warning("no {} : using the threshold phase model", tcn)
         phase = OnnxPhaseModel(tcn) if tcn.exists() else ThresholdPhaseModel(station)
         return Scorer(station, phase, rulebook, cfg, judge)
 

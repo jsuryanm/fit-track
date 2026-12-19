@@ -33,10 +33,12 @@ class UltralyticsPose:
         self.model, self.track = YOLO(str(weights)), track
 
     def __call__(self, image: np.ndarray) -> list[Detection]:
+        results: list
         if self.track:  # ByteTrack keeps ids stable between frames
-            result = self.model.track(image, tracker="bytetrack.yaml", persist=True, verbose=False)[0]
+            results = list(self.model.track(image, tracker="bytetrack.yaml", persist=True, verbose=False))
         else:
-            result = self.model(image, verbose=False)[0]
+            results = list(self.model(image, verbose=False))
+        result = results[0]
         return self.to_detections(result)
 
     @staticmethod

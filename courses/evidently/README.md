@@ -192,15 +192,9 @@ python -c "import evidently; print(evidently.__version__)"
 
 #### 2. `ImportError: cannot import name 'infer_dtype_from_object'`
 
-Evidently 0.7.23 still imports a pandas helper that **pandas 3** removed. Every notebook's Setup cell
-restores it before importing Evidently:
-
-```python
-import pandas.core.dtypes.common as pd_common
-pd_common.infer_dtype_from_object = lambda dtype: np.dtype(dtype).type
-```
-
-If you use pandas 2.x you don't need it (the `hasattr` guard skips it).
+Evidently 0.7.23 imports a pandas helper that **pandas 3** removed, so it does not import there.
+Use pandas 2.x (`pip install "pandas>=2.2,<3"`; the course requirements already pin it) or a newer
+Evidently release that supports pandas 3.
 
 #### 3. Code from old tutorials fails (`ColumnMapping`, `TestSuite`, `evidently.metric_preset`)
 

@@ -1,14 +1,14 @@
-"""Postgres tables (SPEC §11). JSON is JSONB on Postgres and plain JSON on SQLite, so tests need no server."""
+"""Postgres tables (SPEC §11). Postgres only: tests run against a real Postgres too (tests/conftest.py)."""
 
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Uuid
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Uuid
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-Json = JSON().with_variant(JSONB(), "postgresql")
-StrList = JSON().with_variant(ARRAY(String()), "postgresql")
+Json = JSONB()
+StrList = ARRAY(String())
 
 
 def _now() -> datetime:

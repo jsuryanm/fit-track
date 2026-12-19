@@ -36,6 +36,9 @@ class TcnConfig(BaseModel):
 class TCN(nn.Module):
     """[B, T, F] features → [B, T, 4] phase logits. Causal: frame t never sees frame t+1."""
 
+    mean: torch.Tensor  # registered buffers
+    std: torch.Tensor
+
     def __init__(self, n_features: int, n_classes: int = 4, channels: int = 96, layers: int = 4):
         super().__init__()
         self.register_buffer("mean", torch.zeros(n_features))

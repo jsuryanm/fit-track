@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="IPPT_", env_file=".env", extra="ignore")
 
-    database_url: str = "sqlite:///./ippt.db"
+    database_url: str = ""  # Postgres only; empty fails at first use (see ippt.db.session)
     database_url_param: str = ""  # SSM SecureString name; wins over database_url when set (Lambda)
     cognito_region: str = "ap-southeast-1"
     cognito_user_pool_id: str = ""

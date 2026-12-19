@@ -21,6 +21,11 @@ def main(argv: list[str] | None = None) -> int:
     exp = sub.add_parser("export")
     exp.add_argument("model", choices=["tcn", "judge"])
     exp.add_argument("--checkpoint", required=True)
+    vid = sub.add_parser("score-video")
+    vid.add_argument("video")
+    vid.add_argument("--station", required=True, choices=["push_up", "sit_up"])
+    vid.add_argument("--pose", default="models/pose.onnx")
+    vid.add_argument("--age", type=int)
     args = p.parse_args(argv)
 
     from ippt.config import load_yaml
@@ -41,6 +46,24 @@ def main(argv: list[str] | None = None) -> int:
         from ippt.train.judge_model import JudgeConfig, train_judge
 
         print(train_judge(load_yaml(args.config, JudgeConfig)))
+    elif args.cmd == "score-video":
+        import json
+
+        from ippt.config import default_rulebook, default_scoring
+        from ippt.pose import OnnxPose
+        from ippt.scoring import Scorer
+        from ippt.segmenter import ThresholdPhaseModel
+        from ippt.video import score_video
+
+        st = args.station
+        result = score_video(
+            args.video,
+            st,
+            OnnxPose(args.pose),
+            lambda: Scorer(st, ThresholdPhaseModel(st), default_rulebook(), default_scoring()),
+            age=args.age,
+        )
+        print(json.dumps(result.to_dict(), indent=2))
     else:
         import json
 
@@ -55,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         ckpt = Path(args.checkpoint)
         params = json.loads((ckpt.parent / "metrics.json").read_text())["params"]  # sizes it was trained with
         n = len(FEATURE_NAMES)
+        model: torch.nn.Module
         if args.model == "tcn":
             model, sample = TCN(n, len(PHASES), params["channels"], params["layers"]), torch.zeros(1, 90, n)
         else:

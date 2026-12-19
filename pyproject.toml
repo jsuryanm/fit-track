@@ -45,9 +45,11 @@ train = [
 courses = [
     "ipykernel>=7.4.0",
     "jupyter>=1.1.1",
+    "lap>=0.5.12",
     "matplotlib>=3.11.2",
     "nbconvert>=7.18.0",
-    "pandas>=3.1.2",
+    "onnxscript>=0.7.2",
+    "pandas>=2.2,<3",
     "python-dotenv>=1.2.4",
 ]
 dev = ["pytest>=8.3", "ruff>=0.6", "mypy>=1.11", "types-pyyaml", "scipy>=1.13"]

@@ -11,15 +11,17 @@ stages:
   train_segmenter:
     cmd: >-
       uv run --extra train python -m ippt.cli train-tcn --config configs/segmenter/tcn.yaml &&
-      uv run --extra train python -m ippt.cli export tcn --checkpoint models/segmenter/push_up/tcn.pt
+      uv run --extra train python -m ippt.cli export tcn --checkpoint models/segmenter/push_up/tcn.pt &&
+      cp models/segmenter/push_up/tcn.onnx models/tcn_push_up.onnx
     deps: [configs/segmenter/tcn.yaml, data/processed/repcount_push_up.npz]
-    outs: [models/segmenter/push_up]
+    outs: [models/segmenter/push_up, models/tcn_push_up.onnx]  # tcn_<station>.onnx: the name the re-score Lambda loads
   train_judge:
     cmd: >-
       uv run --extra train python -m ippt.cli train-judge --config configs/judge/gru.yaml &&
-      uv run --extra train python -m ippt.cli export judge --checkpoint models/judge/judge.pt
+      uv run --extra train python -m ippt.cli export judge --checkpoint models/judge/judge.pt &&
+      cp models/judge/judge.onnx models/judge.onnx
     deps: [configs/judge/gru.yaml]
-    outs: [models/judge]
+    outs: [models/judge, models/judge.onnx]
   evaluate:
     cmd: >-
       uv run --extra train python -m ippt.eval.run --model runs/pose/yolo26n/weights/best.pt

@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 
 from ippt.data.yolo import yolo_pose_line
+from ippt.exceptions import DataError
 from ippt.log import get_logger
 from ippt.pose import PoseEstimator, UltralyticsPose
 
@@ -26,6 +27,8 @@ def teacher_label(
     total = 0
     for image_path in sorted(p for p in Path(frames_dir).iterdir() if p.suffix.lower() in {".jpg", ".png"}):
         image = cv2.imread(str(image_path))
+        if image is None:
+            raise DataError(f"cannot read image: {image_path}")
         h, w = image.shape[:2]
         dets = [d for d in estimator(image) if d.score >= min_conf]
         lines = [yolo_pose_line(d.box, d.keypoints[:, :2], d.keypoints[:, 2] >= kp_conf, w, h) for d in dets]

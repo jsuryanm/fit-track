@@ -11,9 +11,7 @@ url = config.get_main_option("sqlalchemy.url") or get_settings().database_url
 def run() -> None:
     engine = make_engine(url)
     with engine.connect() as conn:
-        context.configure(
-            connection=conn, target_metadata=Base.metadata, render_as_batch=url.startswith("sqlite")
-        )
+        context.configure(connection=conn, target_metadata=Base.metadata)
         with context.begin_transaction():
             context.run_migrations()
 

@@ -8,6 +8,7 @@ import torch.nn.functional as F
 from pydantic import BaseModel
 from torch import nn
 
+from ippt.config import Station
 from ippt.features import FEATURE_NAMES, frame_features
 from ippt.log import get_logger
 from ippt.onnx_models import JUDGE_LEN, REASON_CODES, resample
@@ -31,6 +32,9 @@ class JudgeConfig(BaseModel):
 class JudgeNet(nn.Module):
     """[B, 64, F] resampled Rep features → [B, n_reasons] logits (multi-label)."""
 
+    mean: torch.Tensor  # registered buffers
+    std: torch.Tensor
+
     def __init__(self, n_features: int, n_reasons: int, hidden: int = 32):
         super().__init__()
         self.register_buffer("mean", torch.zeros(n_features))
@@ -48,7 +52,7 @@ def synth_reps(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
     xs, ys = [], np.zeros((n, len(REASON_CODES)), np.float32)
     for k in range(n):
-        station = "push_up" if k % 2 == 0 else "sit_up"
+        station: Station = "push_up" if k % 2 == 0 else "sit_up"
         codes = [c for c in REASON_CODES if c[0] == ("P" if station == "push_up" else "S")]
         fault = [None, *codes][int(rng.integers(0, len(codes) + 1))]
         spec = RepSpec(fault, duration_s=float(rng.uniform(1.2, 2.2)))

@@ -15,7 +15,7 @@ openapi:         ## Export the API schema and regenerate web API types
 	cd web && npm run gen:api
 
 data:            ## Download-free prep: expects raw datasets under data/raw (see data/LICENSES.md)
-	uv run --extra train dvc repro prepare
+	uv run --extra train dvc repro prepare_penn
 
 train:           ## Pose fine-tune + segmenter + (v1.1) judge. Needs a GPU for the pose stage.
 	uv run --extra train dvc repro train_pose train_segmenter
@@ -28,7 +28,7 @@ export:          ## Export ONNX models to models/
 	uv run --extra train dvc repro export
 
 rescore-local:   ## Score a local video: make rescore-local VIDEO=clip.mp4 STATION=push_up
-	uv run --extra serve python -m ippt.video $(VIDEO) --station $(STATION)
+	uv run --extra serve python -m ippt.cli score-video $(VIDEO) --station $(STATION)
 
 web-test:
 	cd web && npm test
@@ -43,7 +43,7 @@ COURSE_NBS = $(shell find courses -name '*.ipynb' -not -path '*/.ipynb_checkpoin
 
 courses:         ## Check, execute (on copies) and deprecation-scan course notebooks; run FastAPI lessons
 	uv run python .claude/skills/course-notebooks/scripts/check_notebook.py $(COURSE_NBS)
-	for nb in $(COURSE_NBS); do uv run --all-extras --group courses jupyter nbconvert --to notebook --execute \
+	for nb in $(COURSE_NBS); do CUDA_VISIBLE_DEVICES= uv run --all-extras --group courses jupyter nbconvert --to notebook --execute \
 		--ExecutePreprocessor.timeout=900 --output-dir /tmp/courses-run/$$(dirname $$nb) $$nb || exit 1; done
 	uv run python .claude/skills/course-notebooks/scripts/check_deprecations.py $(addprefix /tmp/courses-run/,$(COURSE_NBS))
 	for f in courses/fastapi/*.py; do uv run --all-extras --group courses python \

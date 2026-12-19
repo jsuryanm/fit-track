@@ -31,6 +31,10 @@ def train_pose(cfg: PoseTrainConfig) -> Path:
     model = YOLO(cfg.base)
     args = cfg.model_dump(exclude={"base"}, exclude_none=True)
     result = model.train(**args)
-    save_dir = Path(getattr(result, "save_dir", None) or model.trainer.save_dir)
+    save_dir = getattr(result, "save_dir", None)
+    if save_dir is None:
+        assert model.trainer is not None, "YOLO.train() leaves a trainer behind"
+        save_dir = model.trainer.save_dir
+    save_dir = Path(save_dir)
     log.info("pose fine-tune done: {}", save_dir)
     return save_dir / "weights" / "best.pt"

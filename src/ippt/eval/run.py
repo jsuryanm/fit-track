@@ -18,7 +18,8 @@ import numpy as np
 from ippt.config import Station, default_rulebook, default_scoring
 from ippt.data.repcount import load_repcount
 from ippt.eval.metrics import count_mae, obo, pck
-from ippt.keypoints import Frame
+from ippt.exceptions import DataError
+from ippt.keypoints import Detection, Frame
 from ippt.pose import PoseEstimator
 from ippt.scoring import Scorer
 from ippt.segmenter import ThresholdPhaseModel
@@ -51,7 +52,7 @@ def evaluate_counts(
     }
 
 
-def id_switches(frames: list[Frame], truth: Callable[[Frame], object]) -> int:
+def id_switches(frames: list[Frame], truth: Callable[[Frame], Detection]) -> int:
     """Frames where Subject Lock follows someone other than the true Subject (losing them is not a switch)."""
     lock, switches = SubjectLock(), 0
     if not lock.lock(frames[0]):
@@ -68,6 +69,8 @@ def load_yolo_pose_samples(root: str | Path, split: str = "test") -> list[tuple[
     root, samples = Path(root), []
     for label in sorted((root / "labels" / split).glob("*.txt")):
         image = cv2.imread(str(next((root / "images" / split).glob(f"{label.stem}.*"))))
+        if image is None:
+            raise DataError(f"cannot read the image for {label}")
         h, w = image.shape[:2]
         parts = np.array(label.read_text().split()[5:], dtype=float).reshape(17, 3)
         samples.append((image, np.column_stack([parts[:, 0] * w, parts[:, 1] * h, parts[:, 2] > 0])))
@@ -114,8 +117,8 @@ def main(argv: list[str] | None = None) -> int:
 
     out: dict = {}
     if args.repcount and args.videos:
-        names = {"push_up": "push_up", "situp": "sit_up"}
-        clips = [
+        names: dict[str, Station] = {"push_up": "push_up", "situp": "sit_up"}
+        clips: list[tuple[Path, Station, int]] = [
             (Path(args.videos) / c.video, names[c.cls], len(c.reps)) for c in load_repcount(args.repcount)
         ]
         per_station = {}

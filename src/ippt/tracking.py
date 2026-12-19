@@ -60,6 +60,7 @@ class SubjectLock:
         return found
 
     def _predicted(self, t_ms: int) -> np.ndarray:
+        assert self._box is not None, "call lock() first"
         gap = t_ms - self._t_seen
         return self._box + self._vel * gap if gap <= self.lost_ms else self._box
 

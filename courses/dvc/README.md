@@ -167,7 +167,7 @@ dvc/
 - Comparing experiments and releasing the best one with a tag
 
 ### Notebook 10: Production & Best Practices
-- A CI job that pulls, reproduces and checks for drift
+- A CI job that pulls the data and fails on a stale pipeline (`dvc status --json`)
 - S3 remotes, `--local` credentials and why secrets stay out of Git
 - `dvc install` Git hooks and `.dvcignore`
 - A team checklist

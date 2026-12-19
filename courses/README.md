@@ -56,3 +56,16 @@ The notebooks are stored **without outputs**. Run them yourself and watch the re
 
 Everything runs on CPU. The Ultralytics course downloads small official weights and the tiny `coco8`
 datasets the first time.
+
+## 🐛 Troubleshooting
+
+#### The notebook kernel dies with exit code 139 (PyTorch, Ultralytics, ONNX)
+
+The courses run on CPU. Some machines (notably WSL with a CUDA build of PyTorch) crash when PyTorch
+probes the GPU. Hide the GPU before starting Jupyter:
+
+```bash
+CUDA_VISIBLE_DEVICES="" jupyter notebook courses/
+```
+
+`make courses` already does this.

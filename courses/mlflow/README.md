@@ -235,7 +235,17 @@ A previous cell raised inside `mlflow.start_run()` without a `with` block. End i
 mlflow.end_run()
 ```
 
-#### 5. Start again from a clean slate
+#### 5. The kernel dies when a PyTorch cell runs (WSL + NVIDIA GPU)
+
+Some WSL GPU driver setups crash PyTorch while it initialises CUDA. The course is CPU-only, so hide the GPU
+before starting Jupyter:
+
+```bash
+export CUDA_VISIBLE_DEVICES=""
+jupyter notebook
+```
+
+#### 6. Start again from a clean slate
 
 Delete the generated folders; every notebook recreates what it needs:
 
