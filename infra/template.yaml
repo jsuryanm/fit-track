@@ -125,7 +125,7 @@ Resources:
           - Effect: Allow
             Principal: {Service: cloudfront.amazonaws.com}
             Action: s3:GetObject
-            Resource: !Sub "${ModelsBucket.Arn}/web/*"
+            Resource: !Sub "${ModelsBucket.Arn}/models/*"
             Condition:
               StringEquals: {"AWS:SourceArn": !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"}
 

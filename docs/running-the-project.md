@@ -395,13 +395,11 @@ npm ci && npm run build
 aws s3 sync dist s3://<WebBucketName> --delete
 aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
 
-aws s3 cp ../models/pose.onnx s3://<ModelsBucketName>/web/pose.onnx   # the model-release workflow does this too
+aws s3 cp ../models/pose.onnx s3://<ModelsBucketName>/models/pose.onnx   # the model-release workflow does this too
 ```
 
-> **Check before relying on it.** CloudFront serves `/models/*` from the models bucket without an origin path, so
-> the browser asks for the object key `models/pose.onnx`, while the bucket policy only allows `web/*` and the release
-> workflow uploads to `web/pose.onnx`. Test `https://<SiteUrl>/models/pose.onnx` after the first upload; if it is a
-> 403/404, align the origin path, the bucket policy and the upload key (the infrastructure has never been deployed).
+The object key must be `models/pose.onnx`: CloudFront serves `/models/*` from the models bucket with no origin path,
+and the bucket policy allows only `models/*`. Test `https://<SiteUrl>/models/pose.onnx` after the first upload.
 
 ### 8.7 Automated deploys (GitHub Actions)
 
@@ -507,7 +505,6 @@ Honest list of things that are not done or not proven, so nobody is surprised:
 - **`models/versions.json` is read by the re-score Lambda but nothing writes it.**
 - **The learned judge** trains on synthetic Reps until Fault Recordings are labelled by two Raters.
 - **Docker images, `sam deploy`, Cognito and S3 flows have never run** against real AWS. Expect a shake-out deploy.
-- **Possible models-path mismatch** between CloudFront and the models bucket (section 8.6).
 - **The deploy workflow does not push images or run migrations.**
 - `FastAPI` warns that `root_path="/api"` is deprecated in `services/api/main.py`.
 - Points tables are for male servicemen only and are marked unverified.
