@@ -47,7 +47,7 @@ courses:         ## Check, execute (on copies) and deprecation-scan course noteb
 		--ExecutePreprocessor.timeout=900 --output-dir /tmp/courses-run/$$(dirname $$nb) $$nb || exit 1; done
 	uv run python .claude/skills/course-notebooks/scripts/check_deprecations.py $(addprefix /tmp/courses-run/,$(COURSE_NBS))
 	for f in courses/fastapi/*.py; do uv run --all-extras --group courses python \
-		-W error::DeprecationWarning:__main__ -W error::FutureWarning:__main__ $$f > /dev/null || exit 1; done
+		-W error::DeprecationWarning:__main__ -W error::FutureWarning:__main__ -W error::UserWarning:__main__ $$f > /dev/null || exit 1; done
 
 retrain:         ## Pull opt-in clips, teacher-label, retrain, gate
 	bash scripts/retrain.sh

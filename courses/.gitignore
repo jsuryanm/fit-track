@@ -5,3 +5,5 @@
 **/*.pt
 **/*.onnx
 .ipynb_checkpoints/
+**/datasets/
+**/*.zip

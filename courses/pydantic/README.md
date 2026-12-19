@@ -166,7 +166,7 @@ Notebook 08 writes its example `.env` files to a **temporary directory**, so it 
 - `ConfigDict` options: `extra`, `frozen`, `validate_assignment`
 - Strict vs lax mode
 - JSON Schema export
-- Performance tips (`model_construct`, reusing `TypeAdapter`) and testing models
+- Performance (`model_validate_json`, reusing `TypeAdapter`, the `model_construct` trade-off) and testing models
 
 ---
 
