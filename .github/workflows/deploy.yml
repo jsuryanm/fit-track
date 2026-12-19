@@ -10,19 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-      - uses: aws-actions/setup-sam@v2
-      - uses: astral-sh/setup-uv@v5
+      - uses: aws-actions/setup-sam@f84ec7d548307efafe33230528756de3c5841a17 # v2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - name: Apply database migrations
         # Additive migrations run before the new code starts (see docs/running-the-project.md 8.5).
         env:
           IPPT_DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: uv run --extra api alembic upgrade head
       - id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
       - name: Build and push the two images
         # The ECR repositories ippt-api and ippt-rescore must exist, and the stack must have been
         # created once by hand (the models bucket comes from it). pose.onnx is published by model-release.
