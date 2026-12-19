@@ -1,4 +1,4 @@
-# Local Postgres for the database lessons: docker compose -f courses/docker-compose.yml up -d
+# Local Postgres for the database lessons: docker compose -f notebooks/docker-compose.yml up -d
 services:
   postgres:
     image: postgres:17

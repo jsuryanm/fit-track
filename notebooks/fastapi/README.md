@@ -72,7 +72,7 @@ docker compose -f ../docker-compose.yml up -d --wait   # postgres:17 on localhos
 cp ../.env.example ../.env                              # DATABASE_URL matches the container
 ```
 
-Any Postgres works: put its URL in `courses/.env` as `DATABASE_URL=postgresql://…`.
+Any Postgres works: put its URL in `notebooks/.env` as `DATABASE_URL=postgresql://…`.
 Lesson 09 creates its own schema `fastapi_09` and drops it when it finishes, so you can re-run it.
 
 ### 4. Work through the lessons in order
@@ -229,7 +229,7 @@ python -c "import fastapi; print(fastapi.__version__)"
 pip install httpx
 ```
 
-#### 3. Lesson 09: `⚠️ Set DATABASE_URL in courses/.env` or "connection refused"
+#### 3. Lesson 09: `⚠️ Set DATABASE_URL in notebooks/.env` or "connection refused"
 
 Start the container and create the env file:
 

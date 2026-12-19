@@ -6,7 +6,7 @@
 Run it:   python 09_databases_with_sqlalchemy_and_postgres.py
 
 Needs PostgreSQL: `docker compose -f ../docker-compose.yml up -d --wait`
-and `DATABASE_URL` in `courses/.env` (copy `courses/.env.example`).
+and `DATABASE_URL` in `notebooks/.env` (copy `notebooks/.env.example`).
 
 ---
 
@@ -91,10 +91,10 @@ SCHEMA = "fastapi_09"
 
 
 def database_url() -> str:
-    load_dotenv()  # finds courses/.env by walking up from this file
+    load_dotenv()  # finds notebooks/.env by walking up from this file
     url = os.environ.get("DATABASE_URL")
     if not url:
-        raise RuntimeError("⚠️ Set DATABASE_URL in courses/.env — see README")
+        raise RuntimeError("⚠️ Set DATABASE_URL in notebooks/.env — see README")
     for prefix in ("postgresql://", "postgres://"):
         if url.startswith(prefix):
             return "postgresql+psycopg://" + url.removeprefix(prefix)

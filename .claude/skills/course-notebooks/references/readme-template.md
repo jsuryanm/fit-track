@@ -1,6 +1,6 @@
 # Series README template
 
-Every series folder (`courses/<framework>/README.md`) uses these sections in this order. Fill the placeholders `<…>`, keep the emoji headings. The tone is friendly, with plenty of bold text. Keep it scannable.
+Every series folder (`notebooks/<framework>/README.md`) uses these sections in this order. Fill the placeholders `<…>`, keep the emoji headings. The tone is friendly, with plenty of bold text. Keep it scannable.
 
 ````markdown
 # 📚 <Framework> Notebooks - Complete <Framework> Course

@@ -1,4 +1,4 @@
 schema_version: "1.1"
 name: pydantic-validators
 expected_outcome: |
-  courses/pydantic/04_*.ipynb in house style, output-free, executes, ruff-clean, with a series README whose titles the Next link matches.
+  notebooks/pydantic/04_*.ipynb in house style, output-free, executes, ruff-clean, with a series README whose titles the Next link matches.

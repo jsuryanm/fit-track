@@ -66,7 +66,7 @@ docker compose -f ../docker-compose.yml up -d --wait   # postgres:17 on port 543
 cp ../.env.example ../.env                             # default URL matches the container
 ```
 
-Every notebook reads `DATABASE_URL` from `courses/.env` with `python-dotenv` and never prints it.
+Every notebook reads `DATABASE_URL` from `notebooks/.env` with `python-dotenv` and never prints it.
 A hosted Postgres URL (RDS, Neon, …) works too: paste it into `.env` instead.
 
 ### 3. Start Jupyter
@@ -223,9 +223,9 @@ pip install --upgrade -r ../requirements.txt
 python -c "import sqlalchemy, alembic, psycopg; print(sqlalchemy.__version__, alembic.__version__)"
 ```
 
-#### 2. `RuntimeError: ⚠️ Set DATABASE_URL in courses/.env`
+#### 2. `RuntimeError: ⚠️ Set DATABASE_URL in notebooks/.env`
 
-The notebook could not find the URL. Copy the example file and check it is in `courses/`, not in `courses/sqlalchemy/`:
+The notebook could not find the URL. Copy the example file and check it is in `notebooks/`, not in `notebooks/sqlalchemy/`:
 
 ```bash
 cp ../.env.example ../.env
