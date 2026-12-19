@@ -1,7 +1,17 @@
-# Keeps the commit-SHA pins in .github/workflows/ current; each bump arrives as a reviewable PR.
+# Weekly update PRs: GitHub Actions (keeps the commit-SHA pins current), Python (uv) and the web app (npm).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: weekly
+  # Python: pyproject.toml and uv.lock at the repo root.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+  # Web app: web/package.json and package-lock.json.
+  - package-ecosystem: npm
+    directory: /web
     schedule:
       interval: weekly
