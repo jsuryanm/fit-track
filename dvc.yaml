@@ -52,7 +52,7 @@ stages:
     metrics: [metrics/candidate.json]
   export:
     cmd: >-
-      uv run --extra train yolo export model=runs/pose/yolo26n/weights/best.pt format=onnx imgsz=640 simplify=True &&
+      uv run --extra train yolo export model=runs/pose/yolo26n/weights/best.pt format=onnx imgsz=640 simplify=True nms=False &&
       cp runs/pose/yolo26n/weights/best.onnx models/pose.onnx
     deps: [runs/pose/yolo26n]
     outs: [models/pose.onnx]

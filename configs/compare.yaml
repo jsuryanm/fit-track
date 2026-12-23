@@ -1,0 +1,7 @@
+# Pose model comparison (ADR 0005): python -m ippt.eval.compare --clips clips.csv --out metrics/compare.json
+# Only the pose model changes between rows; Scorer, Rulebook and clips are the same.
+# min_conf replaces scoring.yaml's min_conf for that model, because the models' keypoint confidences are
+# on different scales. Tune it on validation clips, never on the clips you report.
+models:
+  - {name: YOLO26n-pose, kind: yolo, pose: models/pose.onnx, min_conf: 0.5}
+  - {name: RTMPose-s, kind: rtmpose, pose: models/rtmpose_s.onnx, detector: models/rtmdet_nano_person.onnx, min_conf: 0.5}

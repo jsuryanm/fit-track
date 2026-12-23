@@ -189,11 +189,12 @@ Good enough to try the pipeline end to end, not good enough to trust the scores:
 
 ```bash
 mkdir -p models
-uv run --extra train yolo export model=yolo26n-pose.pt format=onnx imgsz=640 simplify=True
+uv run --extra train yolo export model=yolo26n-pose.pt format=onnx imgsz=640 simplify=True nms=False
 mv yolo26n-pose.onnx models/pose.onnx
 make rescore-local VIDEO=/path/to/clip.mp4 STATION=push_up
 ```
 
+(`nms=False` keeps YOLO26's NMS-free output; without it the decoder fails with `cannot reshape array`.)
 (`yolo26n-pose.pt` downloads automatically the first time.) The last command prints an `AttemptResult` as JSON.
 Add `--age 25` through `uv run python -m ippt.cli score-video … --age 25` to get Station Points.
 
@@ -255,6 +256,33 @@ make retrain      # dvc repro train_pose train_segmenter train_segmenter_sit_up 
 
 Retraining is manual, after a drift alarm or monthly. Opt-in clips are **not** pulled into training yet (clips are
 uploaded with `consent_rescore`; training would need `consent_training` and a labelling stage).
+
+### 6.7 Compare RTMPose with YOLO (ADR 0005)
+
+Fetch the published RTMPose-s and RTMDet-nano (person) weights once. YOLO's `models/pose.onnx` comes from 6.2 or 6.3:
+
+```bash
+base=https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk
+tmp=$(mktemp -d)
+curl -fL -o "$tmp/pose.zip" $base/rtmpose-s_simcc-body7_pt-body7_420e-256x192-acd4a1ef_20230504.zip
+curl -fL -o "$tmp/det.zip" $base/rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.zip
+unzip -p "$tmp/pose.zip" '*/end2end.onnx' > models/rtmpose_s.onnx
+unzip -p "$tmp/det.zip" '*/end2end.onnx' > models/rtmdet_nano_person.onnx
+```
+
+List your clips in a CSV. `reps` is every Rep, Valid Reps and No-counts together; `valid_reps` is optional.
+Count only the first 60 s of a clip: the Scorer ignores later frames (`attempt_s`).
+
+```csv
+video,station,reps,valid_reps
+clip01.mp4,push_up,12,9
+```
+
+```bash
+uv run --extra serve python -m ippt.eval.compare --clips clips.csv --out metrics/compare.json
+```
+
+Add `--yolo-data data/yolo/penn_action` for PCK@0.1. Models and their `min_conf` are in `configs/compare.yaml`.
 
 ---
 

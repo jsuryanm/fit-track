@@ -1004,6 +1004,7 @@ Not in v1 or v1.1. The design is shaped so it can plug in later without changing
 | YOLO26-pose, accepting AGPL-3.0 | [ADR 0002](./docs/adr/0002-yolo26-pose-agpl.md) |
 | Rules judge in production; learned judge replaces it per reason only after beating it in shadow mode | [ADR 0003](./docs/adr/0003-rules-first-learned-judge-in-shadow.md) |
 | Neon Postgres (via SQLAlchemy) for app data and the MLflow registry, instead of DynamoDB; Supabase rejected | [ADR 0004](./docs/adr/0004-neon-postgres-for-app-data-and-mlflow.md) |
+| RTMPose-s compared with YOLO26n-pose on the same Scorer; YOLO stays in production | [ADR 0005](./docs/adr/0005-compare-rtmpose-with-yolo26.md) |
 | FastAPI + Pydantic on Lambda via Mangum | §11, §15.3 |
 | Subject Lock: ByteTrack on server, simple tracker in browser, no ReID | §5 ③ |
 | Camera angle (side vs diagonal) decided by experiment E1 | §9.4 — becomes an ADR when settled |
