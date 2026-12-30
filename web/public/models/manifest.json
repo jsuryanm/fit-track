@@ -1,1 +1,0 @@
-{ "pose": { "url": "/models/pose.onnx", "version": "none (deploy workflow copies the production model here)" } }

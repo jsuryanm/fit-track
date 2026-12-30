@@ -3,8 +3,10 @@
 Step-by-step instructions: from a fresh machine to tests, training, models and AWS. Each section says what you
 need, what to type, and how to know it worked.
 
-If you only want to **run the tests**, read sections 1–3. If you want to **train models**, add sections 5–7. If you
-want to **deploy**, add section 8.
+If you only want to **run the tests**, read sections 1–3. If you want to **train models**, add sections 4–6.
+
+The web app, API, database and AWS deployment are not on this branch. Their guide is this same file on the
+`deployment` branch.
 
 > **Not an official IPPT tool.** The points tables are unverified (see `README.md`).
 
@@ -14,10 +16,9 @@ want to **deploy**, add section 8.
 
 | Goal | Needs | Time |
 |------|-------|------|
-| Run tests and the web app | Any laptop with Docker | 15 min |
+| Run tests | Any laptop | 15 min |
 | Score a video on your machine | The above + a `pose.onnx` model | +10 min |
 | Fine-tune the pose model | NVIDIA GPU (the project was built on an RTX 4060, 8 GB) + datasets | hours |
-| Deploy to AWS | AWS account, Neon Postgres, Docker, AWS SAM CLI | 1–2 hours |
 
 No GPU and no datasets are needed for the tests: they use synthetic data (`src/ippt/data/synth.py`).
 
@@ -29,14 +30,9 @@ No GPU and no datasets are needed for the tests: they use synthetic data (`src/i
 |------|---------|----------|-------|
 | Python | 3.12+ | Everything in `src/` and `services/` | `python3 --version` |
 | [uv](https://docs.astral.sh/uv/) | recent | Python environments and commands | `uv --version` |
-| Node.js | 22 | The web app | `node --version` |
-| Docker | recent | Local PostgreSQL, Lambda images | `docker --version` |
 | Git | any | Source control | `git --version` |
-| AWS CLI + [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) | recent | Deploy only | `sam --version` |
 
-On **WSL**, keep the repository inside the Linux file system (`/home/<you>/…`), not under `/mnt/c`. If Docker pulls fail
-with `docker-credential-desktop.exe: exec format error`, run Docker commands with `DOCKER_CONFIG` pointing at a
-temporary folder that contains a file `config.json` holding `{}`.
+On **WSL**, keep the repository inside the Linux file system (`/home/<you>/…`), not under `/mnt/c`.
 
 ---
 
@@ -46,83 +42,40 @@ temporary folder that contains a file `config.json` holding `{}`.
 git clone <repository-url> ippt-rep-scoring
 cd ippt-rep-scoring
 
-# Python: core + API + serving extras (enough for tests, the API and video scoring)
-uv sync --extra serve --extra api
-
-# Web app
-cd web && npm ci && cd ..
+# core + serving extras (enough for tests and video scoring)
+uv sync --extra serve
 ```
 
 Optional Python extras:
 
 | Extra | Adds | When you need it |
 |-------|------|------------------|
-| `serve` | `onnxruntime`, OpenCV | Scoring videos, re-score Lambda |
-| `api` | FastAPI, SQLAlchemy, Alembic, psycopg, boto3 | API, database, migrations |
+| `serve` | `onnxruntime`, OpenCV | Scoring videos |
 | `train` | PyTorch, Ultralytics, MLflow, DVC, Evidently | Training, evaluation, `dvc` commands |
 
 `make` targets that need an extra (training, DVC) add it for you with `uv run --extra train …`.
 
 ---
 
-## 3. Start the database and run the tests
-
-Tests use a **real PostgreSQL** (SQLite is not supported anywhere in this project).
+## 3. Run the tests
 
 ```bash
-make db-up        # postgres:17 in Docker, port 5432, user/password "ippt", database "ippt_test"
 make test         # pytest  (hides the GPU: the tests are CPU-only)
 make lint         # ruff + mypy
-make web-test     # vitest
-make web-build    # type-check and build the web app
 ```
 
-**Success looks like:** all four commands finish with exit code 0. `make test` prints about 160 passed (a few torch
-tests are skipped if `torch` is not installed).
-
-Useful variants:
+**Success looks like:** both finish with exit code 0 (a few torch tests are skipped if `torch` is not installed).
 
 ```bash
 uv run pytest tests/test_scoring.py -q          # one file
 uv run pytest -k "points" -q                    # tests matching a word
-IPPT_TEST_DATABASE_URL=postgresql://user:pw@host:5432/db uv run pytest   # another Postgres
-make db-down                                    # stop the database container
 ```
-
-If a test says `run make db-up`, the database is not reachable on port 5432.
 
 ---
 
-## 4. Configuration and environment variables
+## 4. Configuration
 
-### 4.1 Python services (`IPPT_` prefix, from the environment or a `.env` file in the repo root)
-
-| Variable | Meaning | Example / default |
-|----------|---------|-------------------|
-| `IPPT_DATABASE_URL` | Postgres URL (required by API, rescore and Alembic) | `postgresql://ippt:ippt@localhost:5432/ippt_test` |
-| `IPPT_DATABASE_URL_PARAM` | Name of an SSM SecureString holding the URL. Wins over `IPPT_DATABASE_URL` (used on Lambda) | `/ippt/database_url` |
-| `IPPT_COGNITO_REGION` | Region of the Cognito user pool | `ap-southeast-1` |
-| `IPPT_COGNITO_USER_POOL_ID` | Cognito user pool ID | from stack output `UserPoolId` |
-| `IPPT_COGNITO_CLIENT_ID` | Cognito app client ID | from stack output `UserPoolClientId` |
-| `IPPT_CLIPS_BUCKET` | S3 bucket for Attempt Clips | `ippt-rep-scoring-clips-<account>` |
-| `IPPT_MODELS_BUCKET` | S3 bucket for models | from stack output `ModelsBucketName` |
-| `IPPT_MODELS_DIR` | Folder with `pose.onnx` etc. (re-score) | `models` |
-| `IPPT_TEST_DATABASE_URL` | Test database (tests only) | defaults to the `make db-up` database |
-
-The database URL must be **Postgres**. Anything else raises `ConfigError`. Plain `postgresql://` is accepted and
-switched to the psycopg 3 driver for you. **Never commit a `.env` file** or paste a real URL into a document.
-
-### 4.2 Web app (`web/.env.local`, read by Vite at build time)
-
-| Variable | Meaning |
-|----------|---------|
-| `VITE_COGNITO_USER_POOL_ID` | Same as `IPPT_COGNITO_USER_POOL_ID` |
-| `VITE_COGNITO_CLIENT_ID` | Same as `IPPT_COGNITO_CLIENT_ID` |
-
-### 4.3 Tuning the scoring (no environment variables)
-
-All scoring numbers live in `configs/`: see [`code-guide.md`](./code-guide.md) (section 4).
-After editing them: `make fixtures`, then `make test web-test`.
+All scoring numbers and training settings live in `configs/`: see [`code-guide.md`](./code-guide.md) (section 4).
 
 ---
 
@@ -175,7 +128,7 @@ in `dvc.lock`.
 
 | Model | File | Required? | Trained by |
 |-------|------|-----------|------------|
-| Pose (YOLO26n-pose) | `models/pose.onnx` | **Yes**, for video scoring, re-score and the web app | `train_pose`, `export` |
+| Pose (YOLO26n-pose) | `models/pose.onnx` | **Yes**, for video scoring | `train_pose`, `export` |
 | Rep Segmenter (TCN) | `models/tcn_<station>.onnx` | No: falls back to the threshold phase model | `train_segmenter` |
 | Learned judge (GRU) | `models/judge.onnx` | No: no shadow verdicts without it | `train_judge` |
 | Version record | `models/versions.json` | No | `versions` stage (`make versions`): a content hash per model file |
@@ -238,16 +191,7 @@ and `configs/judge/gru.yaml`. Runs are logged to MLflow. Run `dvc repro` on a si
 
 A failed gate means: do not ship that model.
 
-### 6.5 Make the model reachable
-
-| Consumer | How it gets `pose.onnx` |
-|----------|--------------------------|
-| Local video scoring | `models/pose.onnx` (default of `--pose`) |
-| Web app (local) | Copy the file to `web/public/models/pose.onnx`. `manifest.json` points the browser at `/models/pose.onnx` |
-| Re-score Lambda | The Docker image copies `./models` (`services/rescore/Dockerfile`), so fill `models/` **before** `docker build` |
-| Web app (AWS) | Upload to the models bucket; see section 8.6 |
-
-### 6.6 Retraining later
+### 6.5 Retraining later
 
 ```bash
 make retrain      # dvc repro train_pose train_segmenter train_segmenter_sit_up evaluate, then the eval gate (GPU)
@@ -258,205 +202,14 @@ uploaded with `consent_rescore`; training would need `consent_training` and a la
 
 ---
 
-## 7. Run the app on your machine
-
-Three terminals.
-
-**1. Database and migrations**
-
-```bash
-make db-up
-export IPPT_DATABASE_URL=postgresql://ippt:ippt@localhost:5432/ippt_test
-uv run --extra api alembic upgrade head        # creates the four tables
-```
-
-**2. API** (needs Cognito values for real sign-in; see section 4)
-
-```bash
-export IPPT_COGNITO_USER_POOL_ID=… IPPT_COGNITO_CLIENT_ID=…
-uv run --extra api --with uvicorn uvicorn services.api.main:app --port 8000
-```
-
-Open <http://localhost:8000/docs> for the interactive API page. `/health` needs no sign-in.
-
-**3. Web app**
-
-```bash
-cd web
-# web/.env.local: VITE_COGNITO_USER_POOL_ID=…  VITE_COGNITO_CLIENT_ID=…
-npm run dev
-```
-
-Vite proxies `/api/*` to `localhost:8000`. The camera needs HTTPS or `localhost`, and `public/models/pose.onnx` must
-exist (section 6.5).
-
-Regenerate the API types after changing request or response models: `make openapi`.
-
----
-
-## 8. AWS setup and deployment
-
-> **Deploys change real cloud resources and can cost money.** Read this section fully first. The commands marked
-> 🚨 create or change resources: run them yourself, on purpose. Tools working in this repository (including Claude
-> Code) are told never to run `make deploy`, `sam deploy`, `aws s3 rm|sync` or `git push --force` without an explicit ask.
-
-### 8.1 What gets created (`infra/template.yaml`, one SAM stack: `ippt-rep-scoring`)
-
-| Resource | Purpose |
-|----------|---------|
-| S3 `WebBucket` + CloudFront | Hosts the web app over HTTPS; routes `/api/*` to the API and `/models/*` to the models bucket |
-| S3 `ModelsBucket` | The production `pose.onnx` the browser downloads |
-| S3 `ClipsBucket` | Opt-in Attempt Clips. **Deleted after 30 days.** Upload triggers the re-score Lambda (prefix `clips/`) |
-| Cognito user pool + client | Sign-in by email and password (min. 10 characters) |
-| HTTP API + `ApiFunction` | FastAPI on Lambda (container image) |
-| `RescoreFunction` | Container Lambda: 3008 MB, 300 s, 2 GB temp storage |
-| SNS topic + 3 CloudWatch alarms | Scoring gap, keypoint confidence, API errors |
-| AWS Budget | Emails you at 80% of a **$1** monthly budget |
-
-Region: `ap-southeast-1` (Singapore). No VPC, no NAT gateway, no EC2.
-
-### 8.2 One-time account preparation
-
-1. **AWS account.** Create an IAM user or role for yourself and run `aws configure` (or SSO). New accounts start on the
-   **Free plan**: it ends after 6 months or when credits run out, and the account closes unless you upgrade. **Move to
-   the Paid plan before month 6** to keep the demo live. Expected cost at demo traffic: about $0–1/month.
-2. **Neon Postgres.** Create a project in the AWS Singapore region. Copy the **pooled** connection string (it uses
-   PgBouncer; Lambda opens many short connections).
-3. **Store the URL in SSM** (a SecureString, so it is encrypted and never in a template or repo):
-
-   ```bash
-   aws ssm put-parameter --name /ippt/database_url --type SecureString \
-     --value 'postgresql://USER:PASSWORD@HOST/DB?sslmode=require' --region ap-southeast-1
-   ```
-
-   Type the value yourself; do not share it or put it in a file under git.
-4. **Create the container repositories** (two private ECR repositories, for example `ippt-api` and `ippt-rescore`).
-
-### 8.3 Build and push the two images
-
-```bash
-# from the repo root
-ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-REGISTRY=$ACCOUNT.dkr.ecr.ap-southeast-1.amazonaws.com
-aws ecr get-login-password --region ap-southeast-1 | docker login --username AWS --password-stdin $REGISTRY
-
-docker build -f services/api/Dockerfile -t $REGISTRY/ippt-api:latest .
-# fill models/ first: pose.onnx is required, tcn_<station>.onnx, judge.onnx, versions.json optional
-docker build -f services/rescore/Dockerfile -t $REGISTRY/ippt-rescore:latest .
-
-docker push $REGISTRY/ippt-api:latest
-docker push $REGISTRY/ippt-rescore:latest
-```
-
-Use immutable tags (a git SHA) rather than `latest` so a rollback is one parameter change. Both images were built locally
-and their handlers import cleanly; they have not been run against real AWS.
-
-### 8.4 🚨 Create the stack
-
-```bash
-cd infra
-sam build
-sam deploy --parameter-overrides \
-  BudgetEmail=you@example.com \
-  ApiImageUri=$REGISTRY/ippt-api:latest \
-  RescoreImageUri=$REGISTRY/ippt-rescore:latest
-```
-
-`samconfig.toml` sets the stack name, region and `CAPABILITY_IAM`; `confirm_changeset = true` shows the plan and asks
-before applying. Review the change set, then confirm.
-
-**Outputs** (print with `aws cloudformation describe-stacks --stack-name ippt-rep-scoring --query "Stacks[0].Outputs"`):
-
-| Output | Used for |
-|--------|----------|
-| `SiteUrl` | The CloudFront address of the app |
-| `WebBucketName` | Where the built web app is uploaded |
-| `ModelsBucketName` | Where `pose.onnx` is uploaded |
-| `DistributionId` | Cache invalidation after an upload |
-| `UserPoolId`, `UserPoolClientId` | `VITE_COGNITO_*` for the web build |
-
-### 8.5 Run the database migrations on Neon
-
-The deploy workflow does **not** run Alembic. Do it yourself after the first deploy and after every release that adds
-a revision. Use the **direct** (non-pooled) Neon URL for migrations if your pooler is in transaction mode.
-
-```bash
-IPPT_DATABASE_URL='postgresql://…neon…' uv run --extra api alembic upgrade head
-IPPT_DATABASE_URL='postgresql://…neon…' uv run --extra api alembic current --check-heads
-```
-
-Take a Neon branch or backup first. The migration guide and safe patterns are in `notebooks/alembic/`.
-
-### 8.6 🚨 Publish the web app and the model
-
-```bash
-cd web
-export VITE_COGNITO_USER_POOL_ID=<UserPoolId> VITE_COGNITO_CLIENT_ID=<UserPoolClientId>
-npm ci && npm run build
-
-aws s3 sync dist s3://<WebBucketName> --delete
-aws cloudfront create-invalidation --distribution-id <DistributionId> --paths "/*"
-
-aws s3 cp ../models/pose.onnx s3://<ModelsBucketName>/models/pose.onnx   # the model-release workflow does this too
-```
-
-The object key must be `models/pose.onnx`: CloudFront serves `/models/*` from the models bucket with no origin path,
-and the bucket policy allows only that one object (`models/pose.onnx`), so other files in the bucket stay private. Test `https://<SiteUrl>/models/pose.onnx` after the first upload.
-
-### 8.7 Automated deploys (GitHub Actions)
-
-| Workflow | Trigger | What it does |
-|----------|---------|--------------|
-| `ci.yml` | Push, pull request | Python tests (with a Postgres service), ruff, mypy, web tests, OpenAPI drift check |
-| `eval.yml` | Pull request touching `metrics/candidate.json`, `configs/gate.yaml` or `src/ippt/eval/` | Runs the eval gate and comments the table |
-| `model-release.yml` | Manual | Pulls `models/pose.onnx` with DVC, checks the gate, copies it to the models bucket |
-| `deploy.yml` | Manual or a `v*` tag | Runs Alembic migrations, builds and pushes both images, `sam build` + `sam deploy`, builds and publishes the web app |
-
-`deploy.yml` signs in to AWS with **OIDC** (no stored keys). Create an IAM role that GitHub may assume, then add these
-repository secrets:
-
-| Secret | Value |
-|--------|-------|
-| `AWS_DEPLOY_ROLE_ARN` | ARN of the role GitHub assumes |
-| `BUDGET_EMAIL` | Email for the budget alert |
-| `DATABASE_URL` | Neon connection string used for migrations (stored as a secret, never printed) |
-| `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID` | Stack outputs |
-| `WEB_BUCKET`, `DISTRIBUTION_ID`, `MODELS_BUCKET` | Stack outputs |
-
-The workflow builds and pushes the images to the ECR repositories `ippt-api` and `ippt-rescore` and runs the migrations,
-so the deploy role also needs ECR push and S3 read on the models bucket. It cannot do the **first** deploy: the models
-bucket comes from the stack, so create the stack by hand once (sections 8.3 to 8.6) and publish `pose.onnx` with
-`model-release` before using it.
-
-### 8.8 Check that it works
-
-1. Open `SiteUrl`, create an account (the confirmation code arrives by email) and sign in.
-2. `https://<SiteUrl>/api/health` returns OK.
-3. Do a short Attempt. It appears in History.
-4. Turn on re-score consent and upload a clip: after a minute a second, server-scored result appears
-   (`source = rescore`). Logs: CloudWatch, log group of `RescoreFunction`.
-
-### 8.9 Costs, safety and clean-up
-
-- Budget alarm: $1/month. Clips expire after 30 days. Do not add EC2, SageMaker or a NAT gateway.
-- Clips are stored only if the user opts in; deleting the account (`DELETE /me`) deletes their clips.
-- 🚨 Tear everything down with `sam delete --stack-name ippt-rep-scoring` (buckets must be empty first; this deletes
-  data, so back up first). Delete the SSM parameter and the ECR repositories separately.
-
----
-
-## 9. Important commands
+## 7. Important commands
 
 ### `make` targets
 
 | Command | What it does |
 |---------|--------------|
-| `make db-up` / `make db-down` | Start / stop the local Postgres |
 | `make test` | Python tests (CPU only) |
 | `make lint` | `ruff check` + `mypy src` |
-| `make web-test` / `make web-build` | Web tests / production build |
-| `make fixtures` | Regenerate parity fixtures and web data files after a scoring or config change |
-| `make openapi` | Export the API schema and regenerate the web API types |
 | `make data` | Prepare Penn Action (`dvc repro prepare_penn`) |
 | `make train` | Pose fine-tune + Rep Segmenter (GPU) |
 | `make eval` | Metrics and the eval gate |
@@ -464,7 +217,6 @@ bucket comes from the stack, so create the stack by hand once (sections 8.3 to 8
 | `make retrain` | Retrain, evaluate, gate |
 | `make versions` | Write `models/versions.json` |
 | `make rescore-local VIDEO=… STATION=push_up` | Score a local video |
-| 🚨 `make deploy` | `sam build` + `sam deploy` |
 | `make notebooks` | Check and run all teaching notebooks (slow; needs the notebook database) |
 
 ### Other commands
@@ -475,41 +227,26 @@ bucket comes from the stack, so create the stack by hand once (sections 8.3 to 8
 | `uv run python -m ippt.eval.gate metrics/candidate.json` | Run the eval gate |
 | `uv run --extra train dvc repro <stage>` / `dvc dag` / `dvc status` | DVC pipeline |
 | `uv run --extra train dvc pull` | Fetch tracked data and models from the DVC remote |
-| `uv run --extra api alembic upgrade head` | Apply migrations |
-| `uv run --extra api alembic revision --autogenerate -m "…"` | Draft a migration (then read and fix it) |
-| `uv run --extra api alembic check` | Fail if models and migrations disagree |
-| `uv run --extra api alembic current --check-heads` | Fail if the database is not at the newest revision |
 | `uv run python scripts/drift_report.py ref.json cur.json` | Compare reference and recent metrics; exit 1 on drift |
-| `cd web && npm run dev` | Web dev server |
 
 ---
 
-## 10. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `run make db-up` in a test error | Postgres not on port 5432 | `make db-up`; stop other Postgres servers using 5432 |
-| `ConfigError: IPPT_DATABASE_URL must be a Postgres URL` | Empty or non-Postgres URL | Set `IPPT_DATABASE_URL=postgresql://…` |
 | Python crashes (segfault) when importing torch | WSL2 and a CUDA wheel | Prefix commands with `CUDA_VISIBLE_DEVICES=` (`make test` already does) |
-| `docker-credential-desktop.exe: exec format error` | WSL credential helper | Use a temporary `DOCKER_CONFIG` (section 1) |
 | `FileNotFoundError: models/pose.onnx` | No model | Section 6.2 or 6.3 |
-| `test_web_core_data_files_are_current` fails | A config or points file changed | `make fixtures` |
-| CI "OpenAPI drift" fails | API models changed | `make openapi`, commit `web/src/api/` |
-| Web app shows no camera view or model error | `public/models/pose.onnx` missing | Section 6.5 |
 | `dvc repro` stops on a missing file | Raw datasets absent | Section 5 |
 | Files named `*:Zone.Identifier` appear | Windows downloads under WSL | Delete them; never commit them |
-| Re-score never runs | Key not `clips/<user>/<attempt>.mp4\|webm`, or no consent | Check `consent_rescore` and the S3 key |
 
 ---
 
-## 11. Known gaps (as of this writing)
-
-Honest list of things that are not done or not proven, so nobody is surprised:
+## 9. Known gaps (as of this writing)
 
 - **No real training run has been verified here.** Tests cover the training code on synthetic data only.
 - **The new RepCount and `versions` stages have only run on synthetic data in tests**, never on the real dataset.
 - **The learned judge** trains on synthetic Reps until Fault Recordings are labelled by two Raters.
-- **`sam deploy`, Cognito, S3 and the updated `deploy.yml` have never run** against real AWS. Expect a shake-out deploy.
 - Points tables are for male servicemen only and are marked unverified.
 
 See also: [`code-guide.md`](./code-guide.md), [`SPEC.md`](../SPEC.md), [`GLOSSARY.md`](../GLOSSARY.md), [`docs/adr/`](./adr/).

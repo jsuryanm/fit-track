@@ -1,4 +1,4 @@
-# Weekly update PRs: GitHub Actions (keeps the commit-SHA pins current), Python (uv) and the web app (npm).
+# Weekly update PRs: GitHub Actions (keeps the commit-SHA pins current) and Python (uv).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,10 +8,5 @@ updates:
   # Python: pyproject.toml and uv.lock at the repo root.
   - package-ecosystem: uv
     directory: /
-    schedule:
-      interval: weekly
-  # Web app: web/package.json and package-lock.json.
-  - package-ecosystem: npm
-    directory: /web
     schedule:
       interval: weekly
