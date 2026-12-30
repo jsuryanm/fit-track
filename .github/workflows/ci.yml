@@ -14,7 +14,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ippt -d ippt_test" --health-interval 2s --health-retries 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --extra serve --extra api
       - run: uv run ruff check .
@@ -23,7 +23,7 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci
