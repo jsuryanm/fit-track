@@ -108,7 +108,7 @@ def test_cohen_kappa_known_values():
 def test_build_segmenter_data_writes_the_layout_load_sequences_reads(tmp_path):
     from ippt.data.synth import RepSpec, synth_attempt
     from ippt.scoring.segmenter import PHASES
-    from ippt.train.tcn import load_sequences
+    load_sequences = pytest.importorskip("ippt.train.tcn").load_sequences  # needs torch, not in CI
 
     frames = synth_attempt("push_up", [RepSpec(None, 1.6)] * 3, fps=30)
     videos = tmp_path / "videos"
