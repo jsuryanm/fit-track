@@ -3,10 +3,8 @@
 Step-by-step instructions: from a fresh machine to tests, training, models and AWS. Each section says what you
 need, what to type, and how to know it worked.
 
-If you only want to **run the tests**, read sections 1–3. If you want to **train models**, add sections 4–6.
-
-The web app, API, database and AWS deployment are not on this branch. Their guide is this same file on the
-`deployment` branch.
+If you only want to **run the tests**, read sections 1–3. If you want to **train models**, add sections 5–7.
+AWS deployment is not on this branch: see this file on the `deployment` branch.
 
 > **Not an official IPPT tool.** The points tables are unverified (see `README.md`).
 
@@ -16,7 +14,7 @@ The web app, API, database and AWS deployment are not on this branch. Their guid
 
 | Goal | Needs | Time |
 |------|-------|------|
-| Run tests | Any laptop | 15 min |
+| Run tests and the web app | Any laptop with Docker | 15 min |
 | Score a video on your machine | The above + a `pose.onnx` model | +10 min |
 | Fine-tune the pose model | NVIDIA GPU (the project was built on an RTX 4060, 8 GB) + datasets | hours |
 
@@ -30,9 +28,13 @@ No GPU and no datasets are needed for the tests: they use synthetic data (`src/i
 |------|---------|----------|-------|
 | Python | 3.12+ | Everything in `src/` and `services/` | `python3 --version` |
 | [uv](https://docs.astral.sh/uv/) | recent | Python environments and commands | `uv --version` |
+| Node.js | 22 | The web app | `node --version` |
+| Docker | recent | Local PostgreSQL | `docker --version` |
 | Git | any | Source control | `git --version` |
 
-On **WSL**, keep the repository inside the Linux file system (`/home/<you>/…`), not under `/mnt/c`.
+On **WSL**, keep the repository inside the Linux file system (`/home/<you>/…`), not under `/mnt/c`. If Docker pulls fail
+with `docker-credential-desktop.exe: exec format error`, run Docker commands with `DOCKER_CONFIG` pointing at a
+temporary folder that contains a file `config.json` holding `{}`.
 
 ---
 
@@ -42,8 +44,11 @@ On **WSL**, keep the repository inside the Linux file system (`/home/<you>/…`)
 git clone <repository-url> ippt-rep-scoring
 cd ippt-rep-scoring
 
-# core + serving extras (enough for tests and video scoring)
-uv sync --extra serve
+# Python: core + API + serving extras (enough for tests, the API and video scoring)
+uv sync --extra serve --extra api
+
+# Web app
+cd web && npm ci && cd ..
 ```
 
 Optional Python extras:
@@ -51,31 +56,69 @@ Optional Python extras:
 | Extra | Adds | When you need it |
 |-------|------|------------------|
 | `serve` | `onnxruntime`, OpenCV | Scoring videos |
+| `api` | FastAPI, SQLAlchemy, Alembic, psycopg, boto3 | API, database, migrations |
 | `train` | PyTorch, Ultralytics, MLflow, DVC, Evidently | Training, evaluation, `dvc` commands |
 
 `make` targets that need an extra (training, DVC) add it for you with `uv run --extra train …`.
 
 ---
 
-## 3. Run the tests
+## 3. Start the database and run the tests
+
+Tests use a **real PostgreSQL** (SQLite is not supported anywhere in this project).
 
 ```bash
+make db-up        # postgres:17 in Docker, port 5432, user/password "ippt", database "ippt_test"
 make test         # pytest  (hides the GPU: the tests are CPU-only)
 make lint         # ruff + mypy
+make web-test     # vitest
+make web-build    # type-check and build the web app
 ```
 
-**Success looks like:** both finish with exit code 0 (a few torch tests are skipped if `torch` is not installed).
+**Success looks like:** all four commands finish with exit code 0. `make test` prints about 160 passed (a few torch
+tests are skipped if `torch` is not installed).
+
+Useful variants:
 
 ```bash
 uv run pytest tests/test_scoring.py -q          # one file
 uv run pytest -k "points" -q                    # tests matching a word
+IPPT_TEST_DATABASE_URL=postgresql://user:pw@host:5432/db uv run pytest   # another Postgres
+make db-down                                    # stop the database container
 ```
+
+If a test says `run make db-up`, the database is not reachable on port 5432.
 
 ---
 
-## 4. Configuration
+## 4. Configuration and environment variables
 
-All scoring numbers and training settings live in `configs/`: see [`code-guide.md`](./code-guide.md) (section 4).
+### 4.1 Python services (`IPPT_` prefix, from the environment or a `.env` file in the repo root)
+
+| Variable | Meaning | Example / default |
+|----------|---------|-------------------|
+| `IPPT_DATABASE_URL` | Postgres URL (required by API, rescore and Alembic) | `postgresql://ippt:ippt@localhost:5432/ippt_test` |
+| `IPPT_COGNITO_REGION` | Region of the Cognito user pool | `ap-southeast-1` |
+| `IPPT_COGNITO_USER_POOL_ID` | Cognito user pool ID | from stack output `UserPoolId` |
+| `IPPT_COGNITO_CLIENT_ID` | Cognito app client ID | from stack output `UserPoolClientId` |
+| `IPPT_CLIPS_BUCKET` | S3 bucket for Attempt Clips | `ippt-rep-scoring-clips-<account>` |
+| `IPPT_MODELS_DIR` | Folder with `pose.onnx` etc. (re-score) | `models` |
+| `IPPT_TEST_DATABASE_URL` | Test database (tests only) | defaults to the `make db-up` database |
+
+The database URL must be **Postgres**. Anything else raises `ConfigError`. Plain `postgresql://` is accepted and
+switched to the psycopg 3 driver for you. **Never commit a `.env` file** or paste a real URL into a document.
+
+### 4.2 Web app (`web/.env.local`, read by Vite at build time)
+
+| Variable | Meaning |
+|----------|---------|
+| `VITE_COGNITO_USER_POOL_ID` | Same as `IPPT_COGNITO_USER_POOL_ID` |
+| `VITE_COGNITO_CLIENT_ID` | Same as `IPPT_COGNITO_CLIENT_ID` |
+
+### 4.3 Tuning the scoring (no environment variables)
+
+All scoring numbers live in `configs/`: see [`code-guide.md`](./code-guide.md) (section 4).
+After editing them: `make fixtures`, then `make test web-test`.
 
 ---
 
@@ -128,7 +171,7 @@ in `dvc.lock`.
 
 | Model | File | Required? | Trained by |
 |-------|------|-----------|------------|
-| Pose (YOLO26n-pose) | `models/pose.onnx` | **Yes**, for video scoring | `train_pose`, `export` |
+| Pose (YOLO26n-pose) | `models/pose.onnx` | **Yes**, for video scoring, re-score and the web app | `train_pose`, `export` |
 | Rep Segmenter (TCN) | `models/tcn_<station>.onnx` | No: falls back to the threshold phase model | `train_segmenter` |
 | Learned judge (GRU) | `models/judge.onnx` | No: no shadow verdicts without it | `train_judge` |
 | Version record | `models/versions.json` | No | `versions` stage (`make versions`): a content hash per model file |
@@ -191,7 +234,15 @@ and `configs/judge/gru.yaml`. Runs are logged to MLflow. Run `dvc repro` on a si
 
 A failed gate means: do not ship that model.
 
-### 6.5 Retraining later
+### 6.5 Make the model reachable
+
+| Consumer | How it gets `pose.onnx` |
+|----------|--------------------------|
+| Local video scoring | `models/pose.onnx` (default of `--pose`) |
+| Web app (local) | Copy the file to `web/public/models/pose.onnx`. `manifest.json` points the browser at `/models/pose.onnx` |
+| Web app (AWS) | Upload to the models bucket; see section 8.6 |
+
+### 6.6 Retraining later
 
 ```bash
 make retrain      # dvc repro train_pose train_segmenter train_segmenter_sit_up evaluate, then the eval gate (GPU)
@@ -202,14 +253,54 @@ uploaded with `consent_rescore`; training would need `consent_training` and a la
 
 ---
 
-## 7. Important commands
+## 7. Run the app on your machine
+
+Three terminals.
+
+**1. Database and migrations**
+
+```bash
+make db-up
+export IPPT_DATABASE_URL=postgresql://ippt:ippt@localhost:5432/ippt_test
+uv run --extra api alembic upgrade head        # creates the four tables
+```
+
+**2. API** (needs Cognito values for real sign-in; see section 4)
+
+```bash
+export IPPT_COGNITO_USER_POOL_ID=… IPPT_COGNITO_CLIENT_ID=…
+uv run --extra api --with uvicorn uvicorn services.api.main:app --port 8000
+```
+
+Open <http://localhost:8000/docs> for the interactive API page. `/health` needs no sign-in.
+
+**3. Web app**
+
+```bash
+cd web
+# web/.env.local: VITE_COGNITO_USER_POOL_ID=…  VITE_COGNITO_CLIENT_ID=…
+npm run dev
+```
+
+Vite proxies `/api/*` to `localhost:8000`. The camera needs HTTPS or `localhost`, and `public/models/pose.onnx` must
+exist (section 6.5).
+
+Regenerate the API types after changing request or response models: `make openapi`.
+
+---
+
+## 8. Important commands
 
 ### `make` targets
 
 | Command | What it does |
 |---------|--------------|
+| `make db-up` / `make db-down` | Start / stop the local Postgres |
 | `make test` | Python tests (CPU only) |
 | `make lint` | `ruff check` + `mypy src` |
+| `make web-test` / `make web-build` | Web tests / production build |
+| `make fixtures` | Regenerate parity fixtures and web data files after a scoring or config change |
+| `make openapi` | Export the API schema and regenerate the web API types |
 | `make data` | Prepare Penn Action (`dvc repro prepare_penn`) |
 | `make train` | Pose fine-tune + Rep Segmenter (GPU) |
 | `make eval` | Metrics and the eval gate |
@@ -227,26 +318,40 @@ uploaded with `consent_rescore`; training would need `consent_training` and a la
 | `uv run python -m ippt.eval.gate metrics/candidate.json` | Run the eval gate |
 | `uv run --extra train dvc repro <stage>` / `dvc dag` / `dvc status` | DVC pipeline |
 | `uv run --extra train dvc pull` | Fetch tracked data and models from the DVC remote |
+| `uv run --extra api alembic upgrade head` | Apply migrations |
+| `uv run --extra api alembic revision --autogenerate -m "…"` | Draft a migration (then read and fix it) |
+| `uv run --extra api alembic check` | Fail if models and migrations disagree |
+| `uv run --extra api alembic current --check-heads` | Fail if the database is not at the newest revision |
 | `uv run python scripts/drift_report.py ref.json cur.json` | Compare reference and recent metrics; exit 1 on drift |
+| `cd web && npm run dev` | Web dev server |
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
+| `run make db-up` in a test error | Postgres not on port 5432 | `make db-up`; stop other Postgres servers using 5432 |
+| `ConfigError: IPPT_DATABASE_URL must be a Postgres URL` | Empty or non-Postgres URL | Set `IPPT_DATABASE_URL=postgresql://…` |
 | Python crashes (segfault) when importing torch | WSL2 and a CUDA wheel | Prefix commands with `CUDA_VISIBLE_DEVICES=` (`make test` already does) |
+| `docker-credential-desktop.exe: exec format error` | WSL credential helper | Use a temporary `DOCKER_CONFIG` (section 1) |
 | `FileNotFoundError: models/pose.onnx` | No model | Section 6.2 or 6.3 |
+| `test_web_core_data_files_are_current` fails | A config or points file changed | `make fixtures` |
+| CI "OpenAPI drift" fails | API models changed | `make openapi`, commit `web/src/api/` |
+| Web app shows no camera view or model error | `public/models/pose.onnx` missing | Section 6.5 |
 | `dvc repro` stops on a missing file | Raw datasets absent | Section 5 |
 | Files named `*:Zone.Identifier` appear | Windows downloads under WSL | Delete them; never commit them |
 
 ---
 
-## 9. Known gaps (as of this writing)
+## 10. Known gaps (as of this writing)
+
+Honest list of things that are not done or not proven, so nobody is surprised:
 
 - **No real training run has been verified here.** Tests cover the training code on synthetic data only.
 - **The new RepCount and `versions` stages have only run on synthetic data in tests**, never on the real dataset.
 - **The learned judge** trains on synthetic Reps until Fault Recordings are labelled by two Raters.
+- **Cognito sign-in and S3 clip upload** have never run against real AWS. Nothing re-scores uploaded clips on this branch.
 - Points tables are for male servicemen only and are marked unverified.
 
 See also: [`code-guide.md`](./code-guide.md), [`SPEC.md`](../SPEC.md), [`GLOSSARY.md`](../GLOSSARY.md), [`docs/adr/`](./adr/).

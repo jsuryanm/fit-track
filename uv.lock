@@ -2171,10 +2171,20 @@ dependencies = [
     { name = "loguru" },
     { name = "numpy" },
     { name = "pydantic" },
+    { name = "pydantic-settings" },
     { name = "pyyaml" },
 ]
 
 [package.optional-dependencies]
+api = [
+    { name = "alembic" },
+    { name = "boto3" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "sqlalchemy" },
+]
 serve = [
     { name = "onnxruntime" },
     { name = "opencv-python-headless" },
@@ -2201,10 +2211,6 @@ dev = [
     { name = "types-pyyaml" },
 ]
 notebooks = [
-    { name = "alembic" },
-    { name = "boto3" },
-    { name = "fastapi" },
-    { name = "httpx" },
     { name = "ipykernel" },
     { name = "jupyter" },
     { name = "lap" },
@@ -2213,16 +2219,17 @@ notebooks = [
     { name = "nbconvert" },
     { name = "onnxscript" },
     { name = "pandas" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "pyjwt", extra = ["crypto"] },
     { name = "python-dotenv" },
-    { name = "sqlalchemy" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "alembic", marker = "extra == 'api'", specifier = ">=1.13" },
+    { name = "boto3", marker = "extra == 'api'", specifier = ">=1.35" },
     { name = "dvc", extras = ["s3"], marker = "extra == 'train'", specifier = ">=3.55" },
     { name = "evidently", marker = "extra == 'train'", specifier = ">=0.4" },
+    { name = "fastapi", marker = "extra == 'api'", specifier = ">=0.115" },
+    { name = "httpx", marker = "extra == 'api'", specifier = ">=0.27" },
     { name = "loguru", specifier = ">=0.7" },
     { name = "mlflow", marker = "extra == 'train'", specifier = ">=2.16" },
     { name = "numpy", specifier = ">=2.0" },
@@ -2231,14 +2238,18 @@ requires-dist = [
     { name = "onnxruntime", marker = "extra == 'train'", specifier = ">=1.19" },
     { name = "opencv-python-headless", marker = "extra == 'serve'", specifier = ">=4.10" },
     { name = "opencv-python-headless", marker = "extra == 'train'", specifier = ">=4.10" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'api'", specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.7" },
+    { name = "pydantic-settings", specifier = ">=2.3" },
+    { name = "pyjwt", extras = ["crypto"], marker = "extra == 'api'", specifier = ">=2.9" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scikit-learn", marker = "extra == 'train'", specifier = ">=1.5" },
     { name = "scipy", marker = "extra == 'train'", specifier = ">=1.13" },
+    { name = "sqlalchemy", marker = "extra == 'api'", specifier = ">=2.0" },
     { name = "torch", marker = "extra == 'train'", specifier = ">=2.4" },
     { name = "ultralytics", marker = "extra == 'train'", specifier = ">=8.4" },
 ]
-provides-extras = ["serve", "train"]
+provides-extras = ["api", "serve", "train"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2249,10 +2260,6 @@ dev = [
     { name = "types-pyyaml" },
 ]
 notebooks = [
-    { name = "alembic", specifier = ">=1.13" },
-    { name = "boto3", specifier = ">=1.35" },
-    { name = "fastapi", specifier = ">=0.115" },
-    { name = "httpx", specifier = ">=0.27" },
     { name = "ipykernel", specifier = ">=7.4.0" },
     { name = "jupyter", specifier = ">=1.1.1" },
     { name = "lap", specifier = ">=0.5.12" },
@@ -2261,10 +2268,7 @@ notebooks = [
     { name = "nbconvert", specifier = ">=7.18.0" },
     { name = "onnxscript", specifier = ">=0.7.2" },
     { name = "pandas", specifier = ">=2.2,<3" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.9" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "sqlalchemy", specifier = ">=2.0" },
 ]
 
 [[package]]

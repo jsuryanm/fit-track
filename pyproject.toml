@@ -8,11 +8,21 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
     "pydantic>=2.7",
+    "pydantic-settings>=2.3",
     "pyyaml>=6.0",
     "loguru>=0.7",
 ]
 
 [project.optional-dependencies]
+api = [
+    "fastapi>=0.115",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+    "pyjwt[crypto]>=2.9",
+    "boto3>=1.35",
+    "httpx>=0.27",
+]
 serve = [
     "onnxruntime>=1.19",
     "opencv-python-headless>=4.10",
@@ -32,14 +42,7 @@ train = [
 
 [dependency-groups]
 notebooks = [
-    "fastapi>=0.115",
     "mangum>=0.19",
-    "sqlalchemy>=2.0",
-    "alembic>=1.13",
-    "psycopg[binary]>=3.2",
-    "pyjwt[crypto]>=2.9",
-    "boto3>=1.35",
-    "httpx>=0.27",
     "ipykernel>=7.4.0",
     "jupyter>=1.1.1",
     "lap>=0.5.12",
@@ -65,11 +68,14 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 110
-src = ["src", "scripts", "tests"]
+src = ["src", "services", "scripts", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["UP047"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Security"]
 
 [tool.mypy]
 python_version = "3.12"

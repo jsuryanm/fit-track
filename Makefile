@@ -1,11 +1,24 @@
-.PHONY: versions test lint data train eval export rescore-local retrain notebooks
+.PHONY: versions db-up db-down test lint fixtures openapi data train eval export rescore-local web-test web-build retrain notebooks
 
-test:            ## Python tests (CUDA hidden: the tests are CPU-only)
+db-up:           ## Start the local Postgres the tests need
+	docker compose up -d --wait postgres
+
+db-down:         ## Stop it
+	docker compose down
+
+test:            ## Python tests (needs `make db-up`; CUDA hidden: the tests are CPU-only)
 	CUDA_VISIBLE_DEVICES= uv run pytest
 
 lint:            ## Lint + types
 	uv run ruff check .
 	uv run mypy src
+
+fixtures:        ## Regenerate Python→TS parity fixtures (run after changing the Scorer)
+	uv run python scripts/make_fixtures.py
+
+openapi:         ## Export the API schema and regenerate web API types
+	uv run --extra api python scripts/export_openapi.py
+	cd web && npm run gen:api
 
 data:            ## Download-free prep: expects raw datasets under data/raw (see data/LICENSES.md)
 	uv run --extra train dvc repro prepare_penn
@@ -25,6 +38,12 @@ versions:        ## Write models/versions.json (content hashes identifying which
 
 rescore-local:   ## Score a local video: make rescore-local VIDEO=clip.mp4 STATION=push_up
 	uv run --extra serve python -m ippt.cli score-video $(VIDEO) --station $(STATION)
+
+web-test:
+	cd web && npm test
+
+web-build:
+	cd web && npm run build
 
 NOTEBOOKS = $(shell find notebooks -name '*.ipynb' -not -path '*/.ipynb_checkpoints/*' 2>/dev/null | sort)
 

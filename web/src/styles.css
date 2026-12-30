@@ -1,0 +1,16 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { margin: 0; background: #0b1220; color: #e5e7eb; }
+main { max-width: 520px; margin: 0 auto; padding: 16px; }
+.card { display: flex; flex-direction: column; gap: 12px; }
+input, button { font: inherit; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: inherit; }
+button { background: #16a34a; border: 0; font-weight: 600; }
+button:disabled { opacity: .4; }
+button.link { background: none; color: #93c5fd; font-weight: 400; }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hud { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.2rem; }
+.count { font-size: 4rem; font-weight: 800; }
+.chip { align-self: flex-start; background: #b45309; padding: 6px 12px; border-radius: 999px; }
+.big { font-size: 2rem; text-align: center; }
+.ok { color: #4ade80; } .warn { color: #fbbf24; } .error { color: #f87171; }
+fieldset { border: 1px solid #334155; border-radius: 10px; display: flex; flex-direction: column; gap: 8px; }

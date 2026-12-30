@@ -1,0 +1,8 @@
+{
+ "min_conf": 0.5,
+ "hold_s": 2.0,
+ "other_person_max_area_ratio": 0.5,
+ "max_shoulder_sep": 0.6,
+ "max_start_torso_angle": 30.0,
+ "max_motion": 0.02
+}

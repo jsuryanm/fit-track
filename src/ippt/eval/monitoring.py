@@ -1,40 +1,15 @@
-"""Production monitoring: CloudWatch metric lines and a small drift report.
+"""Production monitoring: a small drift report.
 
 Drift is judged per feature with the Population Stability Index (PSI > 0.25 = drifted) and a
 two-sample KS test (p < 0.01). Dependency-light on purpose; Evidently can render the same
 inputs as an HTML report offline (scripts/drift_report.py).
 """
 
-import json
-import time
 
 import numpy as np
 
 PSI_THRESHOLD = 0.25
 KS_P_THRESHOLD = 0.01
-
-
-def emf_line(station: str, gap: int, conf: float, now_ms: int | None = None) -> str:
-    """One CloudWatch Embedded Metric Format JSON line (CloudWatch turns it into metrics)."""
-    doc = {
-        "_aws": {
-            "Timestamp": int(time.time() * 1000) if now_ms is None else now_ms,
-            "CloudWatchMetrics": [
-                {
-                    "Namespace": "IPPT/Rescore",
-                    "Dimensions": [["Station"]],
-                    "Metrics": [
-                        {"Name": "live_vs_server_gap", "Unit": "Count"},
-                        {"Name": "mean_keypoint_conf", "Unit": "None"},
-                    ],
-                }
-            ],
-        },
-        "Station": station,
-        "live_vs_server_gap": gap,
-        "mean_keypoint_conf": round(conf, 4),
-    }
-    return json.dumps(doc)
 
 
 def psi(reference: np.ndarray, current: np.ndarray, bins: int = 10) -> float:

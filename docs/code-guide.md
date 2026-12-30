@@ -11,14 +11,36 @@ defined in [`GLOSSARY.md`](../GLOSSARY.md). The reasoning behind big choices is 
 ## 1. The big picture
 
 The product scores push-up and sit-up **Attempts** from a phone camera, the way the SAF's ELISS station does.
-This branch is focused on fine-tuning. The web app, API, database and AWS parts are on the `deployment` branch.
 
 ```
- video frames → ② Pose model (YOLO26-pose) → Scorer (③ Subject Lock, features, ④ Rep Segmenter,
-                                              ⑤ Rep Judge, ⑥ Station Points) → AttemptResult
+ phone camera
+     │  video frames
+     ▼
+ ② Pose model (YOLO26-pose, ONNX)         finds people + 17 body keypoints in each frame
+     │  Frame = boxes + keypoints
+     ▼
+ ┌────────────── Scorer ──────────────┐
+ │ ③ Subject Lock    who is scored?   │
+ │ features          angles, ratios   │
+ │ ④ Rep Segmenter   where is each Rep│
+ │ ⑤ Rep Judge       Valid or No-count│   ← "the Scorer": src/ippt/scoring/scorer.py
+ │ ⑥ Station Points  what is it worth │
+ └────────────────────────────────────┘
+     │  AttemptResult
+     ▼
+ browser shows result ──► API (FastAPI) ──► Postgres
+     │ opt-in clip
+     └──► S3
 ```
 
-The Scorer never sees pixels: it receives **Frames** of keypoints. Thresholds live in `configs/*.yaml`.
+Three things to remember:
+
+1. **One scoring brain, two languages.** The Scorer exists in Python (`src/ippt/scoring/`) and in TypeScript
+   (`web/src/core/`). The browser uses the TypeScript one live; the server uses the Python one for re-scoring.
+   Shared test files (**fixtures**) force them to agree.
+2. **The Scorer never sees pixels.** It receives **Frames** of keypoints. That makes it small, fast and testable
+   with fake data.
+3. **Thresholds live in YAML**, never in code (`configs/*.yaml`).
 
 ---
 
@@ -29,15 +51,19 @@ The Scorer never sees pixels: it receives **Frames** of keypoints. Thresholds li
 | `src/ippt/scoring/` | The Scorer and its stages |
 | `src/ippt/common/` | Config loading, settings, keypoint types, errors, logging |
 | `src/ippt/inference/` | Running ONNX models on frames and videos |
+| `src/ippt/db/` | Database models, sessions, the one "save an Attempt" function |
 | `src/ippt/data/` | Dataset preparation and the synthetic data generator |
 | `src/ippt/train/` | Training code (pose, Rep Segmenter, learned judge) and ONNX export |
 | `src/ippt/eval/` | Metrics, the eval gate, drift monitoring |
 | `src/ippt/labeling/` | Label Studio helpers, teacher labelling, rater agreement |
 | `src/ippt/points_tables/` | IPPT points tables (JSON) |
 | `src/ippt/cli.py` | `python -m ippt.cli …` commands used by `make` and DVC |
+| `services/api/` | The FastAPI app (runs under uvicorn) |
+| `web/` | React + Vite app; `web/src/core/` is the TypeScript Scorer |
 | `configs/` | All thresholds and training settings |
+| `migrations/` | Alembic database migrations |
 | `tests/` | Python tests (mirrors `src/ippt/`) |
-| `scripts/` | Helper scripts (retrain, drift report) |
+| `scripts/` | Helper scripts (fixtures, OpenAPI export, retrain) |
 | `notebooks/` | Teaching notebooks for the frameworks used. Not part of the product |
 
 The `__init__.py` files in `scoring/`, `common/` and `inference/` are empty on purpose. Import from the module that
@@ -92,7 +118,7 @@ All checks must hold for `hold_s` seconds in a row.
 ### 3.4 Stage ② Pose (`inference/pose.py`, `inference/onnx_models.py`)
 
 `OnnxPose` loads `models/pose.onnx`, letterboxes the frame to 640×640, runs ONNX Runtime and **decodes** the YOLO
-output into `Detection`s (`decode_yolo_pose`).
+output into `Detection`s (`decode_yolo_pose`). The browser does the same in `web/src/worker/`.
 
 ### 3.5 Stage ③ Subject Lock (`scoring/tracking.py`)
 
@@ -166,11 +192,91 @@ against the official source before presenting points as fact.
 `config.py` loads each YAML into a **pydantic** model (`ScoringConfig`, `Rulebook`, …). A typo or a missing key fails
 immediately with the name of the bad field. Use `default_scoring()` and `default_rulebook()` to load the standard files.
 
-**Rule:** no scoring number may be written in Python. Add it to the YAML and read it from the config.
+**Rule:** no scoring number may be written in Python or TypeScript. Add it to the YAML and read it from the config.
+
+Runtime settings (database URL, bucket names, Cognito IDs) are different: they come from environment variables
+starting with `IPPT_` (`common/settings.py`).
 
 ---
 
-## 5. Data, training and evaluation
+## 5. The TypeScript port (`web/src/core/`)
+
+Every file in `scoring/` has a twin: `scorer.ts`, `features.ts`, `tracking.ts`, `segmenter.ts`, `judge.ts`,
+`points.ts`, `setupCheck.ts`. Same names, same logic, same order of operations.
+
+How they are kept equal:
+
+1. `scripts/make_fixtures.py` builds 8 synthetic Attempts with **expected results** from the Python Scorer and writes
+   them to `tests/fixtures/` and `web/src/core/__fixtures__/`.
+2. `web/src/core/data/` (config, rulebook and points tables as JSON) is **generated** from the YAML and JSON files.
+3. `tests/test_fixtures.py` fails if a fixture is stale or the two copies differ. `scorer.test.ts` runs the TypeScript
+   Scorer on the same fixtures.
+
+So: **change scoring in Python → port it to TypeScript → `make fixtures` → run both test suites.**
+Never edit `web/src/core/data/` or `__fixtures__/` by hand. The `parity-reviewer` agent checks for drift.
+
+---
+
+## 6. The web app (`web/src/`)
+
+| File | Job |
+|------|-----|
+| `main.tsx`, `App.tsx` | Start-up, sign-in, page switching, the Attempt flow |
+| `camera.ts`, `worker/` | Camera access; a Web Worker runs the pose model with `onnxruntime-web` so the screen stays smooth |
+| `core/` | The TypeScript Scorer (above) |
+| `auth.ts` | Cognito sign-in with Amplify (`VITE_COGNITO_*` variables) |
+| `api/` | A small typed client. `schema.d.ts` is **generated** from the API's OpenAPI file (`make openapi`) |
+| `pages/` | Attempt, Result, History pages |
+| `public/models/manifest.json` | Where the browser downloads `pose.onnx` from |
+
+The browser downloads the pose model, scores live, and saves the result through the API. The clip is uploaded only if
+the user opted in.
+
+---
+
+## 7. The API (`services/api/`)
+
+FastAPI. The web app reaches it under `/api`.
+
+| Route | Purpose |
+|-------|---------|
+| `POST /attempts` | Save an Attempt (counts are recomputed from the Reps, never trusted from the client) |
+| `GET /attempts` | History, newest first, with keyset pagination |
+| `GET /attempts/{id}` | One Attempt with its Reps (someone else's Attempt is a 404) |
+| `POST /attempts/{id}/clip` | Returns a **presigned S3 POST** for an Attempt Clip. Refused without `consent_rescore` |
+| `GET/PUT/DELETE /me` | Profile (birth year, consents). Delete removes the user's data and clips |
+| `GET /health` | Liveness |
+
+Pieces:
+
+- `auth.py`: verifies the Cognito **JWT** (signature, issuer, audience).
+- `deps.py`: FastAPI dependencies: a database session per request, the verifier, the S3 client, and `current_user`
+  (creates the user row on first sign-in).
+- `routers/`: one file per area.
+
+---
+
+## 8. The database (`src/ippt/db/`, `migrations/`)
+
+PostgreSQL only (production is Neon). Four tables, defined in `db/models.py`:
+
+| Table | Holds |
+|-------|-------|
+| `users` | Cognito subject, birth year, consent flags |
+| `attempts` | One row per Attempt: Station, counts, points, camera angle, source (`live` or `rescore`), model versions |
+| `reps` | One row per Rep: times, result, reasons, measurements, shadow verdict |
+| `clips` | Attempt Clip location and status |
+
+- `db/session.py`: `postgres_url()` rejects anything that is not Postgres; `make_engine()` builds a small pool.
+- `db/service.py`: **`save_attempt()`**, the *only* write path for Attempts. The API calls it,
+  so counts, points and age rules are computed in one place.
+- `db/schemas.py`: pydantic request/response models (the API contract).
+- `migrations/`: Alembic. **A schema change needs a new revision.** Never edit `0001_initial.py`.
+  The migration tutorial is in `notebooks/alembic/`.
+
+---
+
+## 9. Data, training and evaluation
 
 | Step | Code | Command |
 |------|------|---------|
@@ -192,30 +298,48 @@ A model ships only if it passes **every** row of `configs/gate.yaml`.
 
 ---
 
-## 6. Tests (`tests/`)
+## 10. Tests (`tests/`)
 
 | Folder / file | Checks |
 |---------------|--------|
 | `test_scoring.py`, `test_segmenter.py`, `test_tracking.py`, `test_judge.py`, `test_features.py`, `test_points.py`, `test_setup_check.py` | The pipeline stages, with synthetic Attempts |
+| `test_fixtures.py` | Fixtures are current; the web copy is identical |
+| `api/` | API routes against a real Postgres |
+| `db/` | Models and the Alembic migration (up, compare, down) |
 | `train/` | Training code on synthetic data (skipped when `torch` is not installed) |
 | `eval/`, `data/` | Metrics, gate, dataset conversion |
 
+`tests/conftest.py` creates a clean Postgres schema for each test run. Start it with `make db-up`.
+
 ---
 
-## 7. Common tasks, step by step
+## 11. Common tasks, step by step
 
-**Change a scoring threshold** → edit `configs/*.yaml` → `make test lint`.
+**Change a scoring threshold** → edit `configs/*.yaml` → `make fixtures` → `make test lint web-test`.
 
-**Add a No-count rule** → add a line in `configs/rulebook.yaml` → add the reason code to the learned judge's
-`REASON_CODES` → tests.
+**Add a No-count rule** → add a line in `configs/rulebook.yaml` (and its code/reason to the Station) → add the reason
+code to the places that list codes (the learned judge's `REASON_CODES`, the web text) → `make fixtures` → tests.
+
+**Change scoring logic** → change `src/ippt/scoring/…` → port to `web/src/core/…` → `make fixtures` → both test suites →
+run the `parity-reviewer` agent.
+
+**Change a database table** → edit `db/models.py` → `alembic revision --autogenerate -m "…"`, read and fix the file →
+`alembic upgrade head` → tests. See `notebooks/alembic/`.
+
+**Change an API request or response** → edit `db/schemas.py` or the router → `make openapi` → commit the regenerated
+`web/src/api/` files.
 
 **Add a Station** → config entries (`drive`, `half_rep_reason`, rulebook, setup check, points table) → features if
-needed. `ScoringConfig` validates the Stations, so the code will tell you what is missing.
+needed → TypeScript port → fixtures. The two-Station assumption is validated in `ScoringConfig`, so the code will tell
+you what is missing.
 
 ---
 
-## 8. Rules of the house
+## 12. Rules of the house
 
 - Use **GLOSSARY** words in code, tests and docs (Attempt, not "session"; No-count, not "bad rep").
 - No scoring thresholds in code.
-- Do not commit raw datasets or model weights: DVC holds them.
+- Postgres only. No SQLite, not even in tests.
+- `make test lint web-test` must pass before work is called done.
+- Never hand-edit generated files: `web/src/core/data/`, `__fixtures__/`, `web/src/api/schema.d.ts`.
+- Do not commit raw datasets or model weights: DVC and S3 hold them.
